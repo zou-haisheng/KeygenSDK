@@ -313,9 +313,19 @@ namespace {
             http.lastUrl ==
             "https://example.invalid/v1/accounts/test-account/licenses/actions/validate-key");
 
+        const auto request =
+            nlohmann::json::parse(http.lastBody);
+
+        assert(request.contains("meta"));
+        assert(request["meta"].is_object());
+        assert(request["meta"]["key"] == "TEST-LICENSE-KEY");
+        assert(request["meta"].contains("scope"));
+        assert(request["meta"]["scope"].is_object());
+        assert(request["meta"]["scope"]["fingerprint"].is_string());
         assert(
-            http.lastBody ==
-            R"({"meta":{"key":"TEST-LICENSE-KEY"}})");
+            !request["meta"]["scope"]["fingerprint"]
+            .get<std::string>()
+            .empty());
     }
 
     void testExpiredLicense() {
@@ -2253,7 +2263,7 @@ namespace {
         assert(http.postCallCount == 0);
 
         assert(client.licenseId() == "test-license-id");
-        assert(client.licenseExpiry() == "2999-01-01T00:00:00Z");
+        assert(client.machineFileExpiry() == "2999-01-01T00:00:00Z");
     }
 
     void testVerifyOfflineRejectsExpiredMachineFile() {

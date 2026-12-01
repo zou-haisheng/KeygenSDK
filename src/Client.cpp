@@ -40,6 +40,24 @@ namespace KeygenSDK {
                 L"license.dat";
         }
 
+        std::string pathToUtf8(const std::filesystem::path& path) {
+            const std::wstring wide = path.wstring();
+            if (wide.empty()) {
+                return {};
+            }
+
+            const int length = WideCharToMultiByte(
+                CP_UTF8, 0, wide.data(), -1, nullptr, 0, nullptr, nullptr);
+            if (length <= 0) {
+                return {};
+            }
+
+            std::string utf8(static_cast<std::size_t>(length - 1), '\0');
+            WideCharToMultiByte(
+                CP_UTF8, 0, wide.data(), -1, utf8.data(), length, nullptr, nullptr);
+            return utf8;
+        }
+
         std::string normalizeHost(std::string host) {
             while (!host.empty() && std::isspace(static_cast<unsigned char>(host.back()))) {
                 host.pop_back();
@@ -78,6 +96,19 @@ namespace KeygenSDK {
                 "/licenses/actions/validate-key";
         }
 
+        std::string extractLicenseExpiry(const nlohmann::json& json) {
+            if (json.contains("data") &&
+                json["data"].is_object() &&
+                json["data"].contains("attributes") &&
+                json["data"]["attributes"].is_object() &&
+                json["data"]["attributes"].contains("expiry") &&
+                json["data"]["attributes"]["expiry"].is_string()) {
+
+                return json["data"]["attributes"]["expiry"].get<std::string>();
+            }
+            return {};
+        }
+
         std::string mapValidationCode(
             const nlohmann::json& meta,
             ErrorCode& errorCode) {
@@ -109,8 +140,7 @@ namespace KeygenSDK {
                 return "License check-in is overdue.";
             }
 
-            if (code == "NO_MACHINE" ||
-                code == "NO_MACHINES" ||
+            if (code == "NO_MACHINES" ||
                 code == "TOO_MANY_MACHINES" ||
                 code == "TOO_MANY_CORES" ||
                 code == "TOO_MUCH_MEMORY" ||
@@ -122,6 +152,16 @@ namespace KeygenSDK {
                 return "License validation failed.";
             }
 
+            if (code == "FINGERPRINT_SCOPE_REQUIRED") {
+                errorCode = ErrorCode::InvalidLicense;
+                return "License requires machine activation (fingerprint scope).";
+            }
+
+            if (code == "FINGERPRINT_SCOPE_MISMATCH") {
+                errorCode = ErrorCode::InvalidLicense;
+                return "License is already activated on another machine.";
+            }
+
             errorCode = ErrorCode::InvalidLicense;
             return "License validation failed.";
         }
@@ -129,12 +169,14 @@ namespace KeygenSDK {
         struct ValidationResult {
             Result result;
             std::string licenseId;
+            std::string licenseExpiry;
         };
 
         ValidationResult validateLicense(
             IHttpClient& httpClient,
             const Config& config,
-            const std::string& licenseKey) {
+            const std::string& licenseKey,
+            const std::string& fingerprint) {
 
             if (licenseKey.empty()) {
                 return {
@@ -147,13 +189,18 @@ namespace KeygenSDK {
 
             const auto url = buildValidationUrl(config);
 
+            nlohmann::json requestMeta = {
+                {"key", licenseKey}
+            };
+
+            if (!fingerprint.empty()) {
+                requestMeta["scope"] = {
+                    {"fingerprint", fingerprint}
+                };
+            }
+
             nlohmann::json requestJson = {
-                {
-                    "meta",
-                    {
-                        {"key", licenseKey}
-                    }
-                }
+                {"meta", requestMeta}
             };
 
             const std::string requestBody = requestJson.dump();
@@ -192,6 +239,30 @@ namespace KeygenSDK {
                 }
 
                 const auto& meta = json["meta"];
+
+                // A strict license reports NO_MACHINE when the license is valid but
+                // this fingerprint has no machine yet — this is the expected state
+                // before activation, not an error.
+                if (meta.contains("code") &&
+                    meta["code"].is_string() &&
+                    meta["code"].get<std::string>() == "NO_MACHINE") {
+
+                    std::string licenseId;
+                    if (json.contains("data") &&
+                        json["data"].is_object() &&
+                        json["data"].contains("id") &&
+                        json["data"]["id"].is_string()) {
+
+                        licenseId = json["data"]["id"].get<std::string>();
+                    }
+
+                    return {
+                        Result::successResult(
+                            "License is valid; machine activation required."),
+                        licenseId,
+                        extractLicenseExpiry(json)
+                    };
+                }
 
                 if (!meta.contains("valid") ||
                     !meta["valid"].is_boolean()) {
@@ -255,7 +326,8 @@ namespace KeygenSDK {
                 return {
                     Result::successResult(
                         "License validation succeeded."),
-                    data["id"].get<std::string>()
+                    data["id"].get<std::string>(),
+                    extractLicenseExpiry(json)
                 };
             }
             catch (const nlohmann::json::exception&) {
@@ -614,6 +686,8 @@ namespace KeygenSDK {
                 ? defaultLocalLicensePath()
                 : config_.localLicensePath;
 
+            localLicensePath_ = path;
+
             if (!path.empty()) {
                 localStore_ =
                     std::make_unique<FileLocalLicenseStore>(
@@ -633,6 +707,8 @@ namespace KeygenSDK {
                 ? defaultLocalLicensePath()
                 : config_.localLicensePath;
 
+            localLicensePath_ = path;
+
             if (!path.empty()) {
                 localStore_ =
                     std::make_unique<FileLocalLicenseStore>(
@@ -647,7 +723,12 @@ namespace KeygenSDK {
             : config_(std::move(config)),
             http_(config_.timeoutSeconds),
             httpClient_(&httpClient),
-            localStore_(std::move(localStore)) {}
+            localStore_(std::move(localStore)) {
+            localLicensePath_ =
+                config_.localLicensePath.empty()
+                ? defaultLocalLicensePath()
+                : config_.localLicensePath;
+        }
 
         Config config_;
         HttpClient http_;
@@ -663,6 +744,8 @@ namespace KeygenSDK {
         std::string machineFingerprint;
         std::string machineFile;
         std::string machineFileExpiry;
+        std::string licenseExpiry_;
+        std::filesystem::path localLicensePath_;
     };
 
     Client::Client(Config config)
@@ -728,6 +811,7 @@ namespace KeygenSDK {
                 impl_->machineFingerprint.clear();
                 impl_->machineFile.clear();
                 impl_->machineFileExpiry.clear();
+                impl_->licenseExpiry_.clear();
                 impl_->hasLocalLicense = false;
 
                 return Result::successResult(
@@ -759,6 +843,7 @@ namespace KeygenSDK {
             state.machineFile;
 
         impl_->machineFileExpiry.clear();
+        impl_->licenseExpiry_.clear();
         impl_->hasLocalLicense = true;
 
         return Result::successResult(
@@ -780,10 +865,21 @@ namespace KeygenSDK {
                 "host must use HTTPS, accountId must be set, and timeout must be positive.");
         }
 
-        return validateLicense(
-            *impl_->httpClient_,
-            impl_->config_,
-            licenseKey).result;
+        std::string fingerprint;
+        (void)MachineIdentity::fingerprint(fingerprint); // best-effort; empty on failure
+
+        const auto validation =
+            validateLicense(
+                *impl_->httpClient_,
+                impl_->config_,
+                licenseKey,
+                fingerprint);
+
+        if (validation.result.ok) {
+            impl_->licenseExpiry_ = validation.licenseExpiry;
+        }
+
+        return validation.result;
     }
 
     Result Client::activate(
@@ -801,16 +897,6 @@ namespace KeygenSDK {
                 "host must use HTTPS, accountId must be set, and timeout must be positive.");
         }
 
-        const auto validation =
-            validateLicense(
-                *impl_->httpClient_,
-                impl_->config_,
-                licenseKey);
-
-        if (!validation.result.ok) {
-            return validation.result;
-        }
-
         std::string fingerprint;
 
         const Result fingerprintResult =
@@ -818,6 +904,17 @@ namespace KeygenSDK {
 
         if (!fingerprintResult.ok) {
             return fingerprintResult;
+        }
+
+        const auto validation =
+            validateLicense(
+                *impl_->httpClient_,
+                impl_->config_,
+                licenseKey,
+                fingerprint);
+
+        if (!validation.result.ok) {
+            return validation.result;
         }
 
         const auto activation =
@@ -875,6 +972,7 @@ namespace KeygenSDK {
         impl_->machineId = localState.machineId;
         impl_->machineFingerprint = localState.machineFingerprint;
         impl_->machineFile = localState.machineFile;
+        impl_->licenseExpiry_ = validation.licenseExpiry;
         impl_->hasLocalLicense = true;
 
         return activation.result;
@@ -1013,6 +1111,7 @@ namespace KeygenSDK {
         impl_->machineFingerprint.clear();
         impl_->machineFile.clear();
         impl_->machineFileExpiry.clear();
+        impl_->licenseExpiry_.clear();
         impl_->hasLocalLicense = false;
 
         if (!removeResult.ok) {
@@ -1078,7 +1177,15 @@ namespace KeygenSDK {
     }
 
     std::string Client::licenseExpiry() const {
+        return impl_ ? impl_->licenseExpiry_ : std::string{};
+    }
+
+    std::string Client::machineFileExpiry() const {
         return impl_ ? impl_->machineFileExpiry : std::string{};
+    }
+
+    std::string Client::localLicensePath() const {
+        return impl_ ? pathToUtf8(impl_->localLicensePath_) : std::string{};
     }
 
     bool Client::hasLocalLicense() const noexcept {

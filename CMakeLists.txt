@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(KeygenSDK
-    VERSION 1.0.0
+    VERSION 1.1.0
     LANGUAGES CXX
 )
 
@@ -72,7 +72,7 @@ if(WIN32)
 endif()
 
 if(MSVC)
-    target_compile_options(KeygenSDK PRIVATE /W4 /permissive-)
+    target_compile_options(KeygenSDK PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(KeygenSDK PRIVATE -Wall -Wextra -Wpedantic)
 endif()
@@ -140,6 +140,10 @@ if(KEYGENSDK_BUILD_TESTS)
             nlohmann_json::nlohmann_json
             OpenSSL::Crypto
     )
+    if(MSVC)
+        # Keep `assert` active in Release builds (otherwise tests would silently pass).
+        target_compile_options(KeygenSDKTests PRIVATE $<$<CONFIG:Release>:/UNDEBUG>)
+    endif()
     add_test(NAME KeygenSDKTests COMMAND KeygenSDKTests)
     set_tests_properties(KeygenSDKTests PROPERTIES TIMEOUT 180)
 endif()

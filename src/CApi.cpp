@@ -5,6 +5,7 @@
 #include "KeygenSDK/MachineIdentity.h"
 
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <string>
 #include <utility>
@@ -107,12 +108,47 @@ namespace {
             return true;
     }
 
+    std::string acpToUtf8(const char* text) {
+        if (!text || *text == '\0') {
+            return {};
+        }
+
+#ifdef _WIN32
+        const int wideLength = MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
+        if (wideLength <= 0) {
+            return text;
+        }
+
+        std::wstring wide(static_cast<std::size_t>(wideLength - 1), L'\0');
+        MultiByteToWideChar(CP_ACP, 0, text, -1, wide.data(), wideLength);
+
+        const int utf8Length = WideCharToMultiByte(
+            CP_UTF8, 0, wide.data(), -1, nullptr, 0, nullptr, nullptr);
+        if (utf8Length <= 0) {
+            return text;
+        }
+
+        std::string utf8(static_cast<std::size_t>(utf8Length - 1), '\0');
+        WideCharToMultiByte(
+            CP_UTF8, 0, wide.data(), -1, utf8.data(), utf8Length, nullptr, nullptr);
+        return utf8;
+#else
+        return text;
+#endif
+    }
+
     template <typename Fn>
     void callGuarded(KeygenSDK_Result* out, Fn&& fn) {
         try {
             fillResult(out, fn());
+        } catch (const std::exception& exception) {
+            const std::string message = acpToUtf8(exception.what());
+            setError(
+                out,
+                KEYGENSDK_ERROR_UNKNOWN,
+                message.empty() ? "internal error" : message.c_str());
         } catch (...) {
-            setError(out, KEYGENSDK_ERROR_UNKNOWN, "internal error");
+            setError(out, KEYGENSDK_ERROR_UNKNOWN, "unknown exception");
         }
     }
 
@@ -157,6 +193,9 @@ KeygenSDK_Client* KeygenSDK_Client_Create(
                 *out_error = KEYGENSDK_ERROR_INVALID_CONFIGURATION;
             }
             return nullptr;
+        }
+        if (out_error) {
+            *out_error = KEYGENSDK_ERROR_NONE;
         }
         return new KeygenSDK_Client(std::move(built));
     } catch (...) {
@@ -302,9 +341,19 @@ KeygenSDK_ErrorCode KeygenSDK_MachineFingerprint(char* out, size_t size) {
 size_t KeygenSDK_Client_ExportMachineFile(
     KeygenSDK_Client* client,
     char* out,
-    size_t size) {
+    size_t size,
+    KeygenSDK_Result* result) {
+
+    if (result) {
+        result->ok = 0;
+        result->error = KEYGENSDK_ERROR_UNKNOWN;
+        result->message[0] = '\0';
+    }
 
     if (!client) {
+        if (result) {
+            setError(result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "client is null");
+        }
         return 0;
     }
 
@@ -313,6 +362,12 @@ size_t KeygenSDK_Client_ExportMachineFile(
             client->client.exportMachineFile();
 
         if (machineFile.empty()) {
+            if (result) {
+                setError(
+                    result,
+                    KEYGENSDK_ERROR_LOCAL_STATE_NOT_FOUND,
+                    "No machine file is available.");
+            }
             return 0;
         }
 
@@ -322,8 +377,17 @@ size_t KeygenSDK_Client_ExportMachineFile(
             std::memcpy(out, machineFile.c_str(), required);
         }
 
+        if (result) {
+            result->ok = 1;
+            result->error = KEYGENSDK_ERROR_NONE;
+            result->message[0] = '\0';
+        }
+
         return required;
     } catch (...) {
+        if (result) {
+            setError(result, KEYGENSDK_ERROR_UNKNOWN, "internal error");
+        }
         return 0;
     }
 }
@@ -359,6 +423,7 @@ void KeygenSDK_Client_GetLicenseInfo(
 
     out->license_id[0] = '\0';
     out->expiry[0] = '\0';
+    out->machine_file_expiry[0] = '\0';
 
     if (!client) {
         return;
@@ -373,8 +438,36 @@ void KeygenSDK_Client_GetLicenseInfo(
             out->expiry,
             sizeof(out->expiry),
             client->client.licenseExpiry().c_str());
+        copyString(
+            out->machine_file_expiry,
+            sizeof(out->machine_file_expiry),
+            client->client.machineFileExpiry().c_str());
     } catch (...) {
         // Leave fields empty on unexpected failure.
+    }
+}
+
+void KeygenSDK_Client_GetLocalLicensePath(
+    KeygenSDK_Client* client,
+    char* out,
+    size_t size) {
+
+    if (!out || size == 0) {
+        return;
+    }
+    out[0] = '\0';
+
+    if (!client) {
+        return;
+    }
+
+    try {
+        copyString(
+            out,
+            size,
+            client->client.localLicensePath().c_str());
+    } catch (...) {
+        out[0] = '\0';
     }
 }
 

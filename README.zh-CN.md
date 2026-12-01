@@ -161,8 +161,14 @@ public:
     [[nodiscard]] Result importMachineFile(const std::string& machineFile);
     [[nodiscard]] std::string licenseId() const;
     [[nodiscard]] std::string licenseExpiry() const;
+    [[nodiscard]] std::string machineFileExpiry() const;
+    [[nodiscard]] std::string localLicensePath() const;
 };
 ```
+
+`licenseExpiry()` 返回许可证自身的到期时间（`data.attributes.expiry`，在
+`validateOnline`/`activate` 后填充）；`machineFileExpiry()` 返回已检出机器文件的 TTL
+到期时间（在 `verifyOffline` 后填充）；`localLicensePath()` 返回解析后的本地许可文件路径。
 
 ### Result
 
@@ -392,7 +398,8 @@ int main(void) {
 
 | 函数 | 说明 |
 |---|---|
-| `KeygenSDK_Client_Create(config)` | 创建不透明客户端句柄（失败返回 `NULL`）。 |
+| `KeygenSDK_Client_Create(config, out_error)` | 创建不透明客户端句柄（失败返回 `NULL`，`out_error` 接收失败原因）。 |
+| `KeygenSDK_Client_Create_Compat(config)` | 兼容原始单参数 `Create` 的包装宏。 |
 | `KeygenSDK_Client_Destroy(client)` | 释放客户端句柄。 |
 | `KeygenSDK_Client_ValidateOnline(client, key, out)` | 在线验证许可证密钥。 |
 | `KeygenSDK_Client_Activate(client, key, out)` | 激活机器。 |
@@ -402,17 +409,18 @@ int main(void) {
 | `KeygenSDK_Client_HasLocalLicense(client)` | 已加载本地许可证时返回 `1`。 |
 | `KeygenSDK_ErrorCode_ToString(code)` | 返回可读的错误名称。 |
 | `KeygenSDK_MachineFingerprint(out, size)` | 计算机器指纹（十六进制）。 |
-| `KeygenSDK_Client_ExportMachineFile(client, out, size)` | 写出已检出的机器文件；返回所需缓冲区大小。 |
+| `KeygenSDK_Client_ExportMachineFile(client, out, size, result)` | 写出已检出的机器文件；返回所需大小，`result` 区分「无文件」与「错误」。 |
 | `KeygenSDK_Client_ImportMachineFile(client, file, out)` | 导入并持久化已检出的机器文件。 |
-| `KeygenSDK_Client_GetLicenseInfo(client, out)` | 填充 `KeygenSDK_LicenseInfo`（许可证 ID 与到期时间）。 |
+| `KeygenSDK_Client_GetLicenseInfo(client, out)` | 填充 `KeygenSDK_LicenseInfo`（许可证 ID、许可证到期与机器文件到期）。 |
+| `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | 写出解析后的本地许可文件路径（UTF-8）。 |
 
 ### 类型
 
 - `KeygenSDK_Config` 对应 `KeygenSDK::Config`；所有字符串字段都是 `const char*`，`local_license_path` 可为 `NULL` 以使用默认路径。
 - `KeygenSDK_Result` 包含 `ok`（`int`）、`error`（`KeygenSDK_ErrorCode`）以及以 NUL 结尾的 `message[256]`。
 - `KeygenSDK_ErrorCode` 对应 `KeygenSDK::ErrorCode`，取值为 `KEYGENSDK_ERROR_*`。
-- `KeygenSDK_LicenseInfo` 包含 `license_id[128]` 与 `expiry[64]`；未知时两者为空
-  （`expiry` 在离线验证成功后填充）。
+- `KeygenSDK_LicenseInfo` 包含 `license_id[128]`、`expiry[64]`（许可证到期）与
+  `machine_file_expiry[64]`（机器文件 TTL 到期）；未知时各字段为空。
 
 所有 `const char*` 字符串字段（包括 `local_license_path`）都是 UTF-8 编码。该桥在内部捕获所有异常并报告为 `KEYGENSDK_ERROR_UNKNOWN`，因此调用绝不会让异常跨过 C 边界传播。
 

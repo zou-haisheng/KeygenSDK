@@ -92,8 +92,9 @@ typedef struct KeygenSDK_Client KeygenSDK_Client;
 
 /* License metadata available after activation or offline verification. */
 typedef struct KeygenSDK_LicenseInfo {
-    char license_id[128];  /* license UUID; empty when unknown */
-    char expiry[64];       /* ISO 8601 expiry; empty when unknown */
+    char license_id[128];      /* license UUID; empty when unknown */
+    char expiry[64];           /* license expiry (ISO 8601); empty when unknown */
+    char machine_file_expiry[64]; /* machine-file TTL expiry; empty when unknown */
 } KeygenSDK_LicenseInfo;
 
 /*
@@ -105,6 +106,13 @@ typedef struct KeygenSDK_LicenseInfo {
 KEYGENSDK_C_API KeygenSDK_Client* KeygenSDK_Client_Create(
     const KeygenSDK_Config* config,
     KeygenSDK_ErrorCode* out_error);
+
+/*
+ * Backward-compatible wrapper for the original single-argument
+ * `KeygenSDK_Client_Create(config)` signature.
+ */
+#define KeygenSDK_Client_Create_Compat(config) \
+    KeygenSDK_Client_Create((config), NULL)
 
 /* Destroys a client created by KeygenSDK_Client_Create(). NULL is a no-op. */
 KEYGENSDK_C_API void KeygenSDK_Client_Destroy(KeygenSDK_Client* client);
@@ -147,11 +155,13 @@ KEYGENSDK_C_API KeygenSDK_ErrorCode KeygenSDK_MachineFingerprint(
 
 /* Writes the checked-out machine file to `out` (up to `size` bytes). Returns the number
  * of bytes required including the NUL terminator, or 0 on error. Pass `out == NULL` to
- * query the required size first. */
+ * query the required size first. When `result` is non-NULL, it reports success/failure:
+ * KEYGENSDK_ERROR_LOCAL_STATE_NOT_FOUND means no machine file has been checked out yet. */
 KEYGENSDK_C_API size_t KeygenSDK_Client_ExportMachineFile(
     KeygenSDK_Client* client,
     char* out,
-    size_t size);
+    size_t size,
+    KeygenSDK_Result* result);
 
 /* Imports a checked-out machine file and persists it. Requires an already loaded or
  * activated local license state. */
@@ -165,6 +175,13 @@ KEYGENSDK_C_API void KeygenSDK_Client_ImportMachineFile(
 KEYGENSDK_C_API void KeygenSDK_Client_GetLicenseInfo(
     KeygenSDK_Client* client,
     KeygenSDK_LicenseInfo* out);
+
+/* Writes the resolved local license file path (UTF-8) to `out` (up to `size` bytes,
+ * NUL-terminated). Useful for verifying UTF-8 path handling. */
+KEYGENSDK_C_API void KeygenSDK_Client_GetLocalLicensePath(
+    KeygenSDK_Client* client,
+    char* out,
+    size_t size);
 
 #ifdef __cplusplus
 } /* extern "C" */

@@ -2,6 +2,28 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
+## [1.1.0] - 2026-11-30
+
+### Added
+- `Client::machineFileExpiry()` and a corrected `Client::licenseExpiry()` (real license
+  expiry from `data.attributes.expiry`).
+- `Client::localLicensePath()` and C API `KeygenSDK_Client_GetLocalLicensePath`.
+- `KeygenSDK_LicenseInfo` gained a `machine_file_expiry` field.
+- `KeygenSDK_Client_ExportMachineFile` gained a `KeygenSDK_Result*` out parameter.
+- `KeygenSDK_Client_Create_Compat(config)` compatibility macro.
+
+### Fixed
+- Strict licenses now activate: `validate-key` sends `meta.scope.fingerprint`, and
+  `NO_MACHINE` is treated as "valid, awaiting activation".
+- `KeygenSDK_Client_Create` resets `*out_error` to `KEYGENSDK_ERROR_NONE` on success.
+- C4819: MSVC sources compile with `/utf-8`.
+- The C ABI bridge reports `exception.what()` (UTF-8) instead of a generic "internal error".
+- Tests keep `assert` active in Release builds (`/UNDEBUG`); CTest timeout is 180s.
+
+### Changed
+- `KeygenSDK_Client_Create(config)` → `KeygenSDK_Client_Create(config, out_error)` is a
+  breaking change, so this release is 1.1.0.
+
 ## [1.0.4] - 2026-11-15
 
 ### Added
@@ -21,6 +43,8 @@ All notable changes to KeygenSDK are documented in this file.
 ## [1.0.3] - 2026-11-15
 
 ### Added
+- C ABI bridge: `keygensdk_c.h`, the `KEYGENSDK_BUILD_C_API` CMake option, and the
+  `KeygenSDKCApiExample` C example target.
 - `KeygenSDK_Client_Create` gained an optional `out_error` parameter so callers can
   distinguish a configuration error (`KEYGENSDK_ERROR_INVALID_CONFIGURATION`) from an
   allocation failure (`KEYGENSDK_ERROR_UNKNOWN`).
@@ -41,16 +65,9 @@ All notable changes to KeygenSDK are documented in this file.
   parent project's setting when the SDK is consumed via `add_subdirectory()`.
 - An invalid UTF-8 `local_license_path` now makes `KeygenSDK_Client_Create` fail with
   `KEYGENSDK_ERROR_INVALID_CONFIGURATION` instead of silently falling back to the
-  default path. `Create` also gained an optional `out_error` parameter to report the
-  failure reason.
+  default path.
 
 ## [1.0.1] - 2026-11-15
-
-### Added
-- Optional C ABI bridge: `keygensdk_c.h`, the `KEYGENSDK_BUILD_C_API` CMake option, and
-  the `KeygenSDKCApiExample` C example target.
-- C API tests covering NULL config, invalid UTF-8 path, a Chinese path, and the
-  error-code ↔ string mapping.
 
 ### Fixed
 - The C ABI bridge catches all exceptions internally (reported as

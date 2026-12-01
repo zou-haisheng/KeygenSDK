@@ -32,6 +32,8 @@ namespace KeygenSDK {
             [[nodiscard]] Result importMachineFile(const std::string& machineFile);
             [[nodiscard]] std::string licenseId() const;
             [[nodiscard]] std::string licenseExpiry() const;
+            [[nodiscard]] std::string machineFileExpiry() const;
+            [[nodiscard]] std::string localLicensePath() const;
 
         private:
             class Impl;

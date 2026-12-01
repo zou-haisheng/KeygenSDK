@@ -171,8 +171,15 @@ public:
     [[nodiscard]] Result importMachineFile(const std::string& machineFile);
     [[nodiscard]] std::string licenseId() const;
     [[nodiscard]] std::string licenseExpiry() const;
+    [[nodiscard]] std::string machineFileExpiry() const;
+    [[nodiscard]] std::string localLicensePath() const;
 };
 ```
+
+`licenseExpiry()` returns the license's own expiry (`data.attributes.expiry`, filled after
+`validateOnline`/`activate`); `machineFileExpiry()` returns the checked-out machine file's
+TTL expiry (filled after `verifyOffline`); `localLicensePath()` returns the resolved local
+license file path.
 
 ### Result
 
@@ -423,7 +430,8 @@ int main(void) {
 
 | Function | Description |
 |---|---|
-| `KeygenSDK_Client_Create(config)` | Creates an opaque client handle (`NULL` on failure). |
+| `KeygenSDK_Client_Create(config, out_error)` | Creates an opaque client handle (`NULL` on failure; `out_error` receives the reason). |
+| `KeygenSDK_Client_Create_Compat(config)` | Backward-compatible wrapper for the original single-argument `Create`. |
 | `KeygenSDK_Client_Destroy(client)` | Releases a client handle. |
 | `KeygenSDK_Client_ValidateOnline(client, key, out)` | Validates a license key online. |
 | `KeygenSDK_Client_Activate(client, key, out)` | Activates a machine. |
@@ -433,9 +441,10 @@ int main(void) {
 | `KeygenSDK_Client_HasLocalLicense(client)` | Returns `1` if a local license is loaded. |
 | `KeygenSDK_ErrorCode_ToString(code)` | Returns a human-readable error name. |
 | `KeygenSDK_MachineFingerprint(out, size)` | Computes the machine fingerprint (hex). |
-| `KeygenSDK_Client_ExportMachineFile(client, out, size)` | Writes the checked-out machine file; returns the required size. |
+| `KeygenSDK_Client_ExportMachineFile(client, out, size, result)` | Writes the checked-out machine file; returns the required size, and `result` distinguishes "no file" from errors. |
 | `KeygenSDK_Client_ImportMachineFile(client, file, out)` | Imports and persists a checked-out machine file. |
-| `KeygenSDK_Client_GetLicenseInfo(client, out)` | Fills `KeygenSDK_LicenseInfo` with license ID and expiry. |
+| `KeygenSDK_Client_GetLicenseInfo(client, out)` | Fills `KeygenSDK_LicenseInfo` with license ID, license expiry, and machine-file expiry. |
+| `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | Writes the resolved local license file path (UTF-8). |
 
 ### Types
 
@@ -444,8 +453,8 @@ int main(void) {
 - `KeygenSDK_Result` holds `ok` (`int`), `error` (`KeygenSDK_ErrorCode`), and a
   NUL-terminated `message[256]`.
 - `KeygenSDK_ErrorCode` mirrors `KeygenSDK::ErrorCode` with `KEYGENSDK_ERROR_*` values.
-- `KeygenSDK_LicenseInfo` holds `license_id[128]` and `expiry[64]`; both are empty when
-  unknown (`expiry` is populated after a successful offline verification).
+- `KeygenSDK_LicenseInfo` holds `license_id[128]`, `expiry[64]` (license expiry), and
+  `machine_file_expiry[64]` (machine-file TTL expiry); each is empty when unknown.
 
 All `const char*` string fields (including `local_license_path`) are UTF-8. The bridge
 catches every exception internally and reports it as `KEYGENSDK_ERROR_UNKNOWN`, so calls

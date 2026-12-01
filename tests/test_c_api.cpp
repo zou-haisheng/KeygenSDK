@@ -52,6 +52,18 @@ namespace KeygenSDKTests {
             KeygenSDK_Client_Create(&config, nullptr);
 
         assert(client != nullptr);
+
+        char roundTrip[512];
+        KeygenSDK_Client_GetLocalLicensePath(
+            client,
+            roundTrip,
+            sizeof(roundTrip));
+
+        const char* expected =
+            "C:\\" "\xE4\xB8\xB4" "\xE6\x97\xB6" "\xE7\x9B\xAE" "\xE5\xBD\x95"
+            "\\license.dat";
+        assert(std::strcmp(roundTrip, expected) == 0);
+
         KeygenSDK_Client_Destroy(client);
     }
 
@@ -136,10 +148,13 @@ namespace KeygenSDKTests {
             KeygenSDK_Client_Create(&config, nullptr);
         assert(client != nullptr);
 
+        KeygenSDK_Result result;
         const size_t required =
-            KeygenSDK_Client_ExportMachineFile(client, nullptr, 0);
+            KeygenSDK_Client_ExportMachineFile(client, nullptr, 0, &result);
 
         assert(required == 0);
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_LOCAL_STATE_NOT_FOUND);
         KeygenSDK_Client_Destroy(client);
     }
 
