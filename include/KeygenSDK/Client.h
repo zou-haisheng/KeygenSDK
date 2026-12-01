@@ -25,6 +25,7 @@ namespace KeygenSDK {
             [[nodiscard]] Result activate(const std::string& licenseKey);
             [[nodiscard]] Result verifyOffline();
             [[nodiscard]] Result deactivate();
+            [[nodiscard]] Result renewMachineFile();
             [[nodiscard]] Result loadLocalLicense();
 
             [[nodiscard]] bool hasLocalLicense() const noexcept;

@@ -155,6 +155,7 @@ public:
     [[nodiscard]] Result activate(const std::string& licenseKey);
     [[nodiscard]] Result verifyOffline();
     [[nodiscard]] Result deactivate();
+    [[nodiscard]] Result renewMachineFile();
     [[nodiscard]] Result loadLocalLicense();
     [[nodiscard]] bool hasLocalLicense() const noexcept;
     [[nodiscard]] std::string exportMachineFile() const;
@@ -405,6 +406,7 @@ int main(void) {
 | `KeygenSDK_Client_Activate(client, key, out)` | 激活机器。 |
 | `KeygenSDK_Client_VerifyOffline(client, out)` | 验证离线机器文件。 |
 | `KeygenSDK_Client_Deactivate(client, out)` | 停用机器。 |
+| `KeygenSDK_Client_Renew(client, out)` | 重新验证已存储的许可证并续期机器文件 TTL。 |
 | `KeygenSDK_Client_LoadLocalLicense(client, out)` | 恢复已持久化的本地状态。 |
 | `KeygenSDK_Client_HasLocalLicense(client)` | 已加载本地许可证时返回 `1`。 |
 | `KeygenSDK_ErrorCode_ToString(code)` | 返回可读的错误名称。 |

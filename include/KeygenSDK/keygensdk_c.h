@@ -136,6 +136,12 @@ KEYGENSDK_C_API void KeygenSDK_Client_Deactivate(
     KeygenSDK_Client* client,
     KeygenSDK_Result* out);
 
+/* Re-validates the stored license and checks out a fresh machine file for the existing
+ * machine (renews the machine-file TTL). Requires an existing local license. */
+KEYGENSDK_C_API void KeygenSDK_Client_Renew(
+    KeygenSDK_Client* client,
+    KeygenSDK_Result* out);
+
 KEYGENSDK_C_API void KeygenSDK_Client_LoadLocalLicense(
     KeygenSDK_Client* client,
     KeygenSDK_Result* out);

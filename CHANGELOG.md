@@ -2,7 +2,14 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
-## [1.1.0] - 2026-11-30
+## [1.0.6] - 2026-12-01
+
+### Added
+- `Client::renewMachineFile()` and C API `KeygenSDK_Client_Renew`: re-validate the stored
+  license and check out a fresh machine file for the existing machine (renews the
+  machine-file TTL) — the subscription-license offline-renewal flow.
+
+## [1.0.5] - 2026-11-30
 
 ### Added
 - `Client::machineFileExpiry()` and a corrected `Client::licenseExpiry()` (real license

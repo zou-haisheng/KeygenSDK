@@ -175,6 +175,24 @@ namespace KeygenSDKTests {
         KeygenSDK_Client_Destroy(client);
     }
 
+    void testCApiRenewWithoutState() {
+        KeygenSDK_Config config = {};
+        config.host = "https://example.com";
+        config.account_id = "account";
+        config.local_license_path = "C:\\keygensdk-test-renew-no-state\\license.dat";
+
+        KeygenSDK_Client* client =
+            KeygenSDK_Client_Create(&config, nullptr);
+        assert(client != nullptr);
+
+        KeygenSDK_Result result;
+        KeygenSDK_Client_Renew(client, &result);
+
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_LOCAL_STATE_NOT_FOUND);
+        KeygenSDK_Client_Destroy(client);
+    }
+
     void testCApiLicenseInfoEmpty() {
         KeygenSDK_Config config = {};
         config.host = "https://example.com";

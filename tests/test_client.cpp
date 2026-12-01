@@ -99,6 +99,7 @@ namespace KeygenSDKTests {
     void testCApiExportMachineFileEmpty();
     void testCApiImportMachineFileWithoutState();
     void testCApiLicenseInfoEmpty();
+    void testCApiRenewWithoutState();
 #endif
 }
 
@@ -2454,6 +2455,7 @@ int main() {
     RUN_TEST(KeygenSDKTests::testCApiExportMachineFileEmpty);
     RUN_TEST(KeygenSDKTests::testCApiImportMachineFileWithoutState);
     RUN_TEST(KeygenSDKTests::testCApiLicenseInfoEmpty);
+    RUN_TEST(KeygenSDKTests::testCApiRenewWithoutState);
 #endif
 
     return 0;

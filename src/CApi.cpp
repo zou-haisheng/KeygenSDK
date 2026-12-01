@@ -284,6 +284,23 @@ void KeygenSDK_Client_Deactivate(
     callGuarded(out, [&] { return client->client.deactivate(); });
 }
 
+void KeygenSDK_Client_Renew(
+    KeygenSDK_Client* client,
+    KeygenSDK_Result* out) {
+
+    if (!out) {
+        return;
+    }
+    clearResult(out);
+
+    if (!client) {
+        setError(out, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "client is null");
+        return;
+    }
+
+    callGuarded(out, [&] { return client->client.renewMachineFile(); });
+}
+
 void KeygenSDK_Client_LoadLocalLicense(
     KeygenSDK_Client* client,
     KeygenSDK_Result* out) {

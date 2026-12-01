@@ -165,6 +165,7 @@ public:
     [[nodiscard]] Result activate(const std::string& licenseKey);
     [[nodiscard]] Result verifyOffline();
     [[nodiscard]] Result deactivate();
+    [[nodiscard]] Result renewMachineFile();
     [[nodiscard]] Result loadLocalLicense();
     [[nodiscard]] bool hasLocalLicense() const noexcept;
     [[nodiscard]] std::string exportMachineFile() const;
@@ -437,6 +438,7 @@ int main(void) {
 | `KeygenSDK_Client_Activate(client, key, out)` | Activates a machine. |
 | `KeygenSDK_Client_VerifyOffline(client, out)` | Verifies the offline machine file. |
 | `KeygenSDK_Client_Deactivate(client, out)` | Deactivates the machine. |
+| `KeygenSDK_Client_Renew(client, out)` | Re-validates the stored license and renews the machine-file TTL. |
 | `KeygenSDK_Client_LoadLocalLicense(client, out)` | Restores persisted local state. |
 | `KeygenSDK_Client_HasLocalLicense(client)` | Returns `1` if a local license is loaded. |
 | `KeygenSDK_ErrorCode_ToString(code)` | Returns a human-readable error name. |

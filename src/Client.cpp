@@ -1121,6 +1121,97 @@ namespace KeygenSDK {
             "Machine deactivation succeeded.");
     }
 
+    Result Client::renewMachineFile() {
+        if (!impl_) {
+            return Result::failure(
+                ErrorCode::InvalidConfiguration,
+                "Client is not initialized.");
+        }
+
+        if (!validConfig(impl_->config_)) {
+            return Result::failure(
+                ErrorCode::InvalidConfiguration,
+                "host must use HTTPS, accountId must be set, and timeout must be positive.");
+        }
+
+        if (!impl_->hasLocalLicense) {
+            const Result loadResult = loadLocalLicense();
+            if (!loadResult.ok) {
+                return loadResult;
+            }
+        }
+
+        if (!impl_->hasLocalLicense) {
+            return Result::failure(
+                ErrorCode::LocalStateNotFound,
+                "No local license state is available. Activate first.");
+        }
+
+        std::string fingerprint;
+
+        const Result fingerprintResult =
+            MachineIdentity::fingerprint(fingerprint);
+
+        if (!fingerprintResult.ok) {
+            return fingerprintResult;
+        }
+
+        // Re-validate online (with the fingerprint scope) so expiry / suspension /
+        // revocation are caught here; this also refreshes the license expiry.
+        const auto validation =
+            validateLicense(
+                *impl_->httpClient_,
+                impl_->config_,
+                impl_->licenseKey,
+                fingerprint);
+
+        if (!validation.result.ok) {
+            return validation.result;
+        }
+
+        // Check out a fresh machine file against the existing machine, renewing the
+        // machine-file TTL. If the machine was deleted server-side this fails with
+        // ActivationFailed and the caller should prompt for re-activation.
+        const auto checkout =
+            checkoutMachineFile(
+                *impl_->httpClient_,
+                impl_->config_,
+                impl_->licenseKey,
+                impl_->machineId);
+
+        if (!checkout.result.ok) {
+            return checkout.result;
+        }
+
+        impl_->machineFile = checkout.machineFile;
+        impl_->machineFileExpiry.clear();
+        impl_->licenseExpiry_ = validation.licenseExpiry;
+
+        if (!impl_->localStore_) {
+            return Result::failure(
+                ErrorCode::InvalidConfiguration,
+                "Local license store is not configured.");
+        }
+
+        const LocalLicenseState state =
+            makeLocalLicenseState(
+                impl_->licenseId,
+                impl_->licenseKey,
+                impl_->machineId,
+                impl_->machineFingerprint,
+                impl_->machineFile);
+
+        const Result saveResult =
+            impl_->localStore_->save(state);
+
+        if (!saveResult.ok) {
+            return saveResult;
+        }
+
+        return Result::successResult(
+            "Machine file renewed successfully.");
+    }
+
     std::string Client::exportMachineFile() const {
         return impl_ ? impl_->machineFile : std::string{};
     }
