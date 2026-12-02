@@ -29,13 +29,13 @@ clean integration.
 
 Managed through the vcpkg manifest ([`vcpkg.json`](vcpkg.json)):
 
-- `curl` — HTTP client.
 - `nlohmann-json` — JSON parsing and serialization.
 - `openssl` — Ed25519 signature verification and AES-256-GCM decryption for offline
   machine files.
 
-Windows builds additionally use the system APIs `Crypt32` (DPAPI), `bcrypt`, and
-`advapi32` for machine identity and local data protection.
+HTTP transport uses the Windows-native **WinHTTP** system API (no external TLS
+dependency). Windows builds additionally use `Crypt32` (DPAPI), `bcrypt`, and `advapi32`
+for machine identity and local data protection.
 
 ## Building
 
@@ -389,9 +389,9 @@ Then include the public header:
 #include <KeygenSDK/KeygenSDK.h>
 ```
 
-The installed package declares `find_dependency` for `curl`, `nlohmann-json`, and
-`openssl`, so the consuming project must provide those packages through vcpkg (with the
-same `x64-windows` triplet) or otherwise make them available to CMake.
+The installed package declares `find_dependency` for `nlohmann-json` and `openssl`, so
+the consuming project must provide those packages through vcpkg (with the same
+`x64-windows` triplet) or otherwise make them available to CMake.
 
 ## C API
 

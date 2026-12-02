@@ -4,7 +4,6 @@
   "description": "A small C++20 client SDK for Keygen CE license verification.",
   "license": "MIT",
   "dependencies": [
-    "curl",
     "nlohmann-json",
     "openssl"
   ],

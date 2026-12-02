@@ -1,5 +1,5 @@
 #include "KeygenSDK/Client.h"
-#include "KeygenSDK/HttpClient.h"
+#include "KeygenSDK/WinHttpClient.h"
 #include "KeygenSDK/MachineIdentity.h"
 #include "KeygenSDK/FileLocalLicenseStore.h"
 #include "KeygenSDK/LocalLicenseStore.h"
@@ -731,7 +731,7 @@ namespace KeygenSDK {
         }
 
         Config config_;
-        HttpClient http_;
+        WinHttpClient http_;
         IHttpClient* httpClient_;
 
         std::unique_ptr<ILocalLicenseStore> localStore_;

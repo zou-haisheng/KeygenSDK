@@ -1,7 +1,6 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-find_dependency(CURL)
 find_dependency(nlohmann_json)
 find_dependency(OpenSSL)
 

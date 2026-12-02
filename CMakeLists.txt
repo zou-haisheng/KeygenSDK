@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(KeygenSDK
-    VERSION 1.1.0
+    VERSION 1.0.7
     LANGUAGES CXX
 )
 
@@ -26,13 +26,12 @@ if(MSVC AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "${KEYGENSDK_MSVC_RUNTIME_LIBRARY}")
 endif()
 
-find_package(CURL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED)
 
 add_library(KeygenSDK ${KEYGENSDK_LIBRARY_TYPE}
     src/Client.cpp
-    src/HttpClient.cpp
+    src/WinHttpClient.cpp
     src/MachineIdentity.cpp
     src/MachineFileVerifier.cpp
     src/LocalLicenseSerialization.cpp
@@ -61,7 +60,7 @@ target_include_directories(KeygenSDK
 target_link_libraries(
     KeygenSDK
     PRIVATE
-        CURL::libcurl
+        winhttp
         nlohmann_json::nlohmann_json
         OpenSSL::Crypto
         Crypt32

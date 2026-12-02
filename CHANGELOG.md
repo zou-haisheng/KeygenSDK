@@ -2,6 +2,17 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
+## [1.0.7] - 2026-12-02
+
+### Changed
+- Replaced libcurl with the Windows-native **WinHTTP** as the HTTP transport
+  (`src/WinHttpClient.cpp`), removing the `curl` (and `zlib`) dependency. The SDK links
+  `winhttp` and the installed package no longer declares `find_dependency(CURL)`.
+
+### Removed
+- The curl-backed `HttpClient` class and `src/HttpClient.cpp` (the `IHttpClient` /
+  `HttpResponse` / `HttpHeaders` types are kept).
+
 ## [1.0.6] - 2026-12-01
 
 ### Added

@@ -24,11 +24,10 @@
 
 通过 vcpkg manifest（[`vcpkg.json`](vcpkg.json)）管理：
 
-- `curl` —— HTTP 客户端。
 - `nlohmann-json` —— JSON 解析与序列化。
 - `openssl` —— 离线机器文件的 Ed25519 签名验证与 AES-256-GCM 解密。
 
-Windows 构建额外使用系统 API `Crypt32`（DPAPI）、`bcrypt` 和 `advapi32`，用于机器身份与本地数据保护。
+HTTP 传输使用 Windows 原生 **WinHTTP** 系统 API（无需外部 TLS 依赖）。Windows 构建额外使用 `Crypt32`（DPAPI）、`bcrypt` 和 `advapi32`，用于机器身份与本地数据保护。
 
 ## 构建
 
@@ -361,7 +360,7 @@ target_link_libraries(
 #include <KeygenSDK/KeygenSDK.h>
 ```
 
-已安装的包会声明对 `curl`、`nlohmann-json` 与 `openssl` 的 `find_dependency`，因此消费项目需要通过 vcpkg（使用相同的 `x64-windows` triplet）提供这些包，或以其他方式让 CMake 能找到它们。
+已安装的包会声明对 `nlohmann-json` 与 `openssl` 的 `find_dependency`，因此消费项目需要通过 vcpkg（使用相同的 `x64-windows` triplet）提供这些包，或以其他方式让 CMake 能找到它们。
 
 ## C API
 
