@@ -661,14 +661,16 @@ namespace KeygenSDK {
             const std::string& licenseKey,
             const std::string& machineId,
             const std::string& machineFingerprint,
-            const std::string& machineFile) {
+            const std::string& machineFile,
+            const std::string& licenseExpiry) {
 
             return LocalLicenseState{
                 .licenseId = licenseId,
                 .licenseKey = licenseKey,
                 .machineId = machineId,
                 .machineFingerprint = machineFingerprint,
-                .machineFile = machineFile
+                .machineFile = machineFile,
+                .licenseExpiry = licenseExpiry
             };
         }
 
@@ -843,7 +845,7 @@ namespace KeygenSDK {
             state.machineFile;
 
         impl_->machineFileExpiry.clear();
-        impl_->licenseExpiry_.clear();
+        impl_->licenseExpiry_ = state.licenseExpiry;
         impl_->hasLocalLicense = true;
 
         return Result::successResult(
@@ -946,7 +948,8 @@ namespace KeygenSDK {
                 licenseKey,
                 activation.machineId,
                 fingerprint,
-                checkout.machineFile);
+                checkout.machineFile,
+                validation.licenseExpiry);
 
         if (!localState.isValid()) {
             return Result::failure(
@@ -1199,7 +1202,8 @@ namespace KeygenSDK {
                 impl_->licenseKey,
                 impl_->machineId,
                 impl_->machineFingerprint,
-                impl_->machineFile);
+                impl_->machineFile,
+                impl_->licenseExpiry_);
 
         const Result saveResult =
             impl_->localStore_->save(state);
@@ -1250,7 +1254,8 @@ namespace KeygenSDK {
                 impl_->licenseKey,
                 impl_->machineId,
                 impl_->machineFingerprint,
-                impl_->machineFile);
+                impl_->machineFile,
+                impl_->licenseExpiry_);
 
         const Result saveResult =
             impl_->localStore_->save(state);

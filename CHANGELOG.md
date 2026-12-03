@@ -2,6 +2,13 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
+## [1.0.8] - 2026-12-03
+
+### Changed
+- Local license state schema bumped from v2 to v3: `licenseExpiry` (the license's real
+  expiry from `validate-key`) is now persisted, so it survives restart and offline reads.
+  Deserialization still accepts v1/v2 (their `licenseExpiry` reads as empty).
+
 ## [1.0.7] - 2026-12-02
 
 ### Changed

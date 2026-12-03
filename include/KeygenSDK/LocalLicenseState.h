@@ -10,6 +10,7 @@ namespace KeygenSDK {
         std::string machineId;
         std::string machineFingerprint;
         std::string machineFile;
+        std::string licenseExpiry;
 
         [[nodiscard]] bool isValid() const noexcept {
             return !licenseId.empty() &&

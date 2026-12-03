@@ -8,7 +8,8 @@ namespace KeygenSDK {
     namespace {
 
         constexpr int kLegacyVersion = 1;
-        constexpr int kCurrentVersion = 2;
+        constexpr int kVersion2 = 2;
+        constexpr int kCurrentVersion = 3;
 
     } // namespace
 
@@ -43,7 +44,8 @@ namespace KeygenSDK {
                     "license",
                     {
                         {"id", state.licenseId},
-                        {"key", state.licenseKey}
+                        {"key", state.licenseKey},
+                        {"expiry", state.licenseExpiry}
                     }
                 },
                 {"machine", std::move(machine)}
@@ -87,6 +89,7 @@ namespace KeygenSDK {
                 json["version"].get<int>();
 
             if (version != kLegacyVersion &&
+                version != kVersion2 &&
                 version != kCurrentVersion) {
 
                 return Result::failure(
@@ -150,10 +153,19 @@ namespace KeygenSDK {
                 .licenseKey = license["key"].get<std::string>(),
                 .machineId = machine["id"].get<std::string>(),
                 .machineFingerprint = machine["fingerprint"],
-                .machineFile = {}
+                .machineFile = {},
+                .licenseExpiry = {}
             };
 
-            if (version == kCurrentVersion) {
+            if (license.contains("expiry") &&
+                license["expiry"].is_string()) {
+
+                parsedState.licenseExpiry =
+                    license["expiry"].get<std::string>();
+            }
+
+            if (version == kVersion2 ||
+                version == kCurrentVersion) {
                 if (!machine.contains("file") ||
                     !machine["file"].is_string()) {
 
