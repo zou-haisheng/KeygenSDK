@@ -19,6 +19,11 @@ namespace KeygenSDK {
             std::string_view url,
             HttpResponse& response) const override;
 
+        [[nodiscard]] Result get(
+            std::string_view url,
+            HttpResponse& response,
+            const HttpHeaders& headers) const override;
+
         [[nodiscard]] Result post(
             std::string_view url,
             std::string_view body,

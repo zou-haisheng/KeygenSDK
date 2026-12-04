@@ -2,6 +2,17 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
+## [1.0.9] - 2026-12-04
+
+### Added
+- `Client::refreshEntitlements()`, `Client::entitlements()`, and
+  `Client::hasEntitlement(code)` to fetch and read the license's entitlement codes.
+- C API `KeygenSDK_Client_GetEntitlements` and `KeygenSDK_Client_HasEntitlement`.
+
+### Changed
+- Local license state schema bumped from v3 to v4: entitlement codes are persisted.
+  Deserialization still accepts v1/v2/v3 (their entitlements read as empty).
+
 ## [1.0.8] - 2026-12-03
 
 ### Changed

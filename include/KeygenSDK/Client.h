@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "KeygenSDK/Error.h"
 #include "KeygenSDK/Types.h"
@@ -35,6 +36,11 @@ namespace KeygenSDK {
             [[nodiscard]] std::string licenseExpiry() const;
             [[nodiscard]] std::string machineFileExpiry() const;
             [[nodiscard]] std::string localLicensePath() const;
+
+            // Fetches the license's entitlements and persists them.
+            [[nodiscard]] Result refreshEntitlements();
+            [[nodiscard]] std::vector<std::string> entitlements() const;
+            [[nodiscard]] bool hasEntitlement(const std::string& code) const;
 
         private:
             class Impl;

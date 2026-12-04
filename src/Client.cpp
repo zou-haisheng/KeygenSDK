@@ -109,6 +109,83 @@ namespace KeygenSDK {
             return {};
         }
 
+        std::vector<std::string> parseEntitlements(const nlohmann::json& json) {
+            std::vector<std::string> codes;
+
+            if (json.contains("data") && json["data"].is_array()) {
+                for (const auto& item : json["data"]) {
+                    if (item.is_object() &&
+                        item.contains("attributes") &&
+                        item["attributes"].is_object() &&
+                        item["attributes"].contains("code") &&
+                        item["attributes"]["code"].is_string()) {
+
+                        codes.push_back(
+                            item["attributes"]["code"].get<std::string>());
+                    }
+                }
+            }
+
+            return codes;
+        }
+
+        Result fetchEntitlements(
+            IHttpClient& httpClient,
+            const Config& config,
+            const std::string& licenseId,
+            const std::string& licenseKey,
+            std::vector<std::string>& out) {
+
+            const std::string url =
+                normalizeHost(config.host) +
+                "/v1/accounts/" +
+                config.accountId +
+                "/licenses/" +
+                licenseId +
+                "/entitlements";
+
+            const HttpHeaders headers = {
+                "Authorization: License " + licenseKey
+            };
+
+            HttpResponse response;
+
+            const Result httpResult =
+                httpClient.get(url, response, headers);
+
+            if (!httpResult.ok) {
+                return httpResult;
+            }
+
+            if (response.statusCode >= 400 &&
+                response.statusCode < 500) {
+
+                out.clear();
+                return Result::successResult(
+                    "No entitlements are attached to this license.");
+            }
+
+            if (response.statusCode >= 500) {
+                return Result::failure(
+                    ErrorCode::ServerError,
+                    "Keygen server returned a server error.");
+            }
+
+            try {
+                const auto json =
+                    nlohmann::json::parse(response.body);
+
+                out = parseEntitlements(json);
+                return Result::successResult(
+                    "Entitlements fetched successfully.");
+            }
+            catch (const nlohmann::json::exception&) {
+                return Result::failure(
+                    ErrorCode::InvalidResponse,
+                    "Keygen server returned invalid JSON.");
+            }
+        }
+
         std::string mapValidationCode(
             const nlohmann::json& meta,
             ErrorCode& errorCode) {
@@ -662,7 +739,8 @@ namespace KeygenSDK {
             const std::string& machineId,
             const std::string& machineFingerprint,
             const std::string& machineFile,
-            const std::string& licenseExpiry) {
+            const std::string& licenseExpiry,
+            const std::vector<std::string>& entitlements) {
 
             return LocalLicenseState{
                 .licenseId = licenseId,
@@ -670,7 +748,8 @@ namespace KeygenSDK {
                 .machineId = machineId,
                 .machineFingerprint = machineFingerprint,
                 .machineFile = machineFile,
-                .licenseExpiry = licenseExpiry
+                .licenseExpiry = licenseExpiry,
+                .entitlements = entitlements
             };
         }
 
@@ -747,6 +826,7 @@ namespace KeygenSDK {
         std::string machineFile;
         std::string machineFileExpiry;
         std::string licenseExpiry_;
+        std::vector<std::string> entitlements_;
         std::filesystem::path localLicensePath_;
     };
 
@@ -846,6 +926,7 @@ namespace KeygenSDK {
 
         impl_->machineFileExpiry.clear();
         impl_->licenseExpiry_ = state.licenseExpiry;
+        impl_->entitlements_ = state.entitlements;
         impl_->hasLocalLicense = true;
 
         return Result::successResult(
@@ -949,7 +1030,8 @@ namespace KeygenSDK {
                 activation.machineId,
                 fingerprint,
                 checkout.machineFile,
-                validation.licenseExpiry);
+                validation.licenseExpiry,
+                impl_->entitlements_);
 
         if (!localState.isValid()) {
             return Result::failure(
@@ -977,6 +1059,8 @@ namespace KeygenSDK {
         impl_->machineFile = localState.machineFile;
         impl_->licenseExpiry_ = validation.licenseExpiry;
         impl_->hasLocalLicense = true;
+
+        (void)refreshEntitlements();
 
         return activation.result;
     }
@@ -1115,6 +1199,7 @@ namespace KeygenSDK {
         impl_->machineFile.clear();
         impl_->machineFileExpiry.clear();
         impl_->licenseExpiry_.clear();
+        impl_->entitlements_.clear();
         impl_->hasLocalLicense = false;
 
         if (!removeResult.ok) {
@@ -1203,7 +1288,8 @@ namespace KeygenSDK {
                 impl_->machineId,
                 impl_->machineFingerprint,
                 impl_->machineFile,
-                impl_->licenseExpiry_);
+                impl_->licenseExpiry_,
+                impl_->entitlements_);
 
         const Result saveResult =
             impl_->localStore_->save(state);
@@ -1211,6 +1297,8 @@ namespace KeygenSDK {
         if (!saveResult.ok) {
             return saveResult;
         }
+
+        (void)refreshEntitlements();
 
         return Result::successResult(
             "Machine file renewed successfully.");
@@ -1255,7 +1343,8 @@ namespace KeygenSDK {
                 impl_->machineId,
                 impl_->machineFingerprint,
                 impl_->machineFile,
-                impl_->licenseExpiry_);
+                impl_->licenseExpiry_,
+                impl_->entitlements_);
 
         const Result saveResult =
             impl_->localStore_->save(state);
@@ -1282,6 +1371,87 @@ namespace KeygenSDK {
 
     std::string Client::localLicensePath() const {
         return impl_ ? pathToUtf8(impl_->localLicensePath_) : std::string{};
+    }
+
+    Result Client::refreshEntitlements() {
+        if (!impl_) {
+            return Result::failure(
+                ErrorCode::InvalidConfiguration,
+                "Client is not initialized.");
+        }
+
+        if (!impl_->hasLocalLicense) {
+            const Result loadResult = loadLocalLicense();
+            if (!loadResult.ok) {
+                return loadResult;
+            }
+        }
+
+        if (!impl_->hasLocalLicense) {
+            return Result::failure(
+                ErrorCode::LocalStateNotFound,
+                "No local license state is available. Activate first.");
+        }
+
+        std::vector<std::string> fetched;
+
+        const Result fetchResult =
+            fetchEntitlements(
+                *impl_->httpClient_,
+                impl_->config_,
+                impl_->licenseId,
+                impl_->licenseKey,
+                fetched);
+
+        if (!fetchResult.ok) {
+            return fetchResult;
+        }
+
+        impl_->entitlements_ = std::move(fetched);
+
+        if (!impl_->localStore_) {
+            return Result::failure(
+                ErrorCode::InvalidConfiguration,
+                "Local license store is not configured.");
+        }
+
+        const LocalLicenseState state =
+            makeLocalLicenseState(
+                impl_->licenseId,
+                impl_->licenseKey,
+                impl_->machineId,
+                impl_->machineFingerprint,
+                impl_->machineFile,
+                impl_->licenseExpiry_,
+                impl_->entitlements_);
+
+        const Result saveResult =
+            impl_->localStore_->save(state);
+
+        if (!saveResult.ok) {
+            return saveResult;
+        }
+
+        return Result::successResult(
+            "Entitlements refreshed successfully.");
+    }
+
+    std::vector<std::string> Client::entitlements() const {
+        return impl_ ? impl_->entitlements_ : std::vector<std::string>{};
+    }
+
+    bool Client::hasEntitlement(const std::string& code) const {
+        if (!impl_) {
+            return false;
+        }
+
+        for (const auto& existing : impl_->entitlements_) {
+            if (existing == code) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     bool Client::hasLocalLicense() const noexcept {

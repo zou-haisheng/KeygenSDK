@@ -174,13 +174,17 @@ public:
     [[nodiscard]] std::string licenseExpiry() const;
     [[nodiscard]] std::string machineFileExpiry() const;
     [[nodiscard]] std::string localLicensePath() const;
+    [[nodiscard]] Result refreshEntitlements();
+    [[nodiscard]] std::vector<std::string> entitlements() const;
+    [[nodiscard]] bool hasEntitlement(const std::string& code) const;
 };
 ```
 
 `licenseExpiry()` returns the license's own expiry (`data.attributes.expiry`, filled after
 `validateOnline`/`activate`); `machineFileExpiry()` returns the checked-out machine file's
 TTL expiry (filled after `verifyOffline`); `localLicensePath()` returns the resolved local
-license file path.
+license file path. `refreshEntitlements()` fetches and persists the license's entitlement
+codes (e.g. `pro`); `entitlements()` and `hasEntitlement(code)` read them.
 
 ### Result
 
@@ -447,6 +451,8 @@ int main(void) {
 | `KeygenSDK_Client_ImportMachineFile(client, file, out)` | Imports and persists a checked-out machine file. |
 | `KeygenSDK_Client_GetLicenseInfo(client, out)` | Fills `KeygenSDK_LicenseInfo` with license ID, license expiry, and machine-file expiry. |
 | `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | Writes the resolved local license file path (UTF-8). |
+| `KeygenSDK_Client_GetEntitlements(client, out, size)` | Writes the space-separated entitlement codes; returns the required size. |
+| `KeygenSDK_Client_HasEntitlement(client, code)` | Returns `1` if the license has the given entitlement code. |
 
 ### Types
 

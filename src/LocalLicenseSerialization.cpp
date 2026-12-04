@@ -9,7 +9,8 @@ namespace KeygenSDK {
 
         constexpr int kLegacyVersion = 1;
         constexpr int kVersion2 = 2;
-        constexpr int kCurrentVersion = 3;
+        constexpr int kVersion3 = 3;
+        constexpr int kCurrentVersion = 4;
 
     } // namespace
 
@@ -45,7 +46,8 @@ namespace KeygenSDK {
                     {
                         {"id", state.licenseId},
                         {"key", state.licenseKey},
-                        {"expiry", state.licenseExpiry}
+                        {"expiry", state.licenseExpiry},
+                        {"entitlements", state.entitlements}
                     }
                 },
                 {"machine", std::move(machine)}
@@ -90,6 +92,7 @@ namespace KeygenSDK {
 
             if (version != kLegacyVersion &&
                 version != kVersion2 &&
+                version != kVersion3 &&
                 version != kCurrentVersion) {
 
                 return Result::failure(
@@ -154,7 +157,8 @@ namespace KeygenSDK {
                 .machineId = machine["id"].get<std::string>(),
                 .machineFingerprint = machine["fingerprint"],
                 .machineFile = {},
-                .licenseExpiry = {}
+                .licenseExpiry = {},
+                .entitlements = {}
             };
 
             if (license.contains("expiry") &&
@@ -164,7 +168,19 @@ namespace KeygenSDK {
                     license["expiry"].get<std::string>();
             }
 
+            if (license.contains("entitlements") &&
+                license["entitlements"].is_array()) {
+
+                for (const auto& item : license["entitlements"]) {
+                    if (item.is_string()) {
+                        parsedState.entitlements.push_back(
+                            item.get<std::string>());
+                    }
+                }
+            }
+
             if (version == kVersion2 ||
+                version == kVersion3 ||
                 version == kCurrentVersion) {
                 if (!machine.contains("file") ||
                     !machine["file"].is_string()) {

@@ -177,6 +177,14 @@ Result WinHttpClient::get(std::string_view url, HttpResponse& response) const {
     return impl_->perform("GET", url, {}, false, {}, response);
 }
 
+Result WinHttpClient::get(
+    std::string_view url,
+    HttpResponse& response,
+    const HttpHeaders& headers) const {
+
+    return impl_->perform("GET", url, {}, false, headers, response);
+}
+
 Result WinHttpClient::post(
     std::string_view url,
     std::string_view body,

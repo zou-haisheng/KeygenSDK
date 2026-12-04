@@ -22,6 +22,21 @@ namespace KeygenSDK {
                 std::string_view url,
                 HttpResponse& response) const = 0;
 
+            // GET with custom headers. Default impl only supports the header-less case;
+            // implementations that can send headers override this.
+            [[nodiscard]] virtual Result get(
+                std::string_view url,
+                HttpResponse& response,
+                const HttpHeaders& headers) const {
+
+                if (headers.empty()) {
+                    return get(url, response);
+                }
+                return Result::failure(
+                    ErrorCode::InvalidConfiguration,
+                    "This HTTP client does not support GET with headers.");
+            }
+
             [[nodiscard]] virtual Result post(
                 std::string_view url,
                 std::string_view body,

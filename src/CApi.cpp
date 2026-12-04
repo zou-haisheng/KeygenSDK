@@ -488,4 +488,56 @@ void KeygenSDK_Client_GetLocalLicensePath(
     }
 }
 
+size_t KeygenSDK_Client_GetEntitlements(
+    KeygenSDK_Client* client,
+    char* out,
+    size_t size) {
+
+    if (!client) {
+        return 0;
+    }
+
+    std::string joined;
+
+    try {
+        const auto codes = client->client.entitlements();
+        for (std::size_t i = 0; i < codes.size(); ++i) {
+            if (i != 0) {
+                joined += ' ';
+            }
+            joined += codes[i];
+        }
+    } catch (...) {
+        return 0;
+    }
+
+    if (joined.empty()) {
+        return 0;
+    }
+
+    const std::size_t required = joined.size() + 1;
+
+    if (!out || size == 0) {
+        return required;
+    }
+
+    copyString(out, size, joined.c_str());
+    return required;
+}
+
+int KeygenSDK_Client_HasEntitlement(
+    KeygenSDK_Client* client,
+    const char* code) {
+
+    if (!client || !code) {
+        return 0;
+    }
+
+    try {
+        return client->client.hasEntitlement(code) ? 1 : 0;
+    } catch (...) {
+        return 0;
+    }
+}
+
 } // extern "C"

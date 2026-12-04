@@ -189,6 +189,15 @@ KEYGENSDK_C_API void KeygenSDK_Client_GetLocalLicensePath(
     char* out,
     size_t size);
 
+/* Writes the space-separated entitlement codes (UTF-8, NUL-terminated) into `out`.
+ * Returns required bytes including NUL, or 0 when none / client NULL. */
+KEYGENSDK_C_API size_t KeygenSDK_Client_GetEntitlements(
+    KeygenSDK_Client* client, char* out, size_t size);
+
+/* Returns 1 if the license has the given entitlement code, 0 otherwise. */
+KEYGENSDK_C_API int KeygenSDK_Client_HasEntitlement(
+    KeygenSDK_Client* client, const char* code);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

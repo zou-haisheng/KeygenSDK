@@ -163,12 +163,17 @@ public:
     [[nodiscard]] std::string licenseExpiry() const;
     [[nodiscard]] std::string machineFileExpiry() const;
     [[nodiscard]] std::string localLicensePath() const;
+    [[nodiscard]] Result refreshEntitlements();
+    [[nodiscard]] std::vector<std::string> entitlements() const;
+    [[nodiscard]] bool hasEntitlement(const std::string& code) const;
 };
 ```
 
 `licenseExpiry()` 返回许可证自身的到期时间（`data.attributes.expiry`，在
 `validateOnline`/`activate` 后填充）；`machineFileExpiry()` 返回已检出机器文件的 TTL
 到期时间（在 `verifyOffline` 后填充）；`localLicensePath()` 返回解析后的本地许可文件路径。
+`refreshEntitlements()` 拉取并持久化许可证的权益码（如 `pro`）；`entitlements()` 与
+`hasEntitlement(code)` 用于读取。
 
 ### Result
 
@@ -414,6 +419,8 @@ int main(void) {
 | `KeygenSDK_Client_ImportMachineFile(client, file, out)` | 导入并持久化已检出的机器文件。 |
 | `KeygenSDK_Client_GetLicenseInfo(client, out)` | 填充 `KeygenSDK_LicenseInfo`（许可证 ID、许可证到期与机器文件到期）。 |
 | `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | 写出解析后的本地许可文件路径（UTF-8）。 |
+| `KeygenSDK_Client_GetEntitlements(client, out, size)` | 写出以空格分隔的权益码；返回所需大小。 |
+| `KeygenSDK_Client_HasEntitlement(client, code)` | 许可证具有该权益码时返回 `1`。 |
 
 ### 类型
 
