@@ -101,6 +101,12 @@ namespace KeygenSDKTests {
             "invalid_response");
         checkErrorString(KEYGENSDK_ERROR_SERVER, "server_error");
         checkErrorString(KEYGENSDK_ERROR_UNKNOWN, "unknown");
+        checkErrorString(KEYGENSDK_ERROR_NO_UPDATE_AVAILABLE, "no_update_available");
+        checkErrorString(KEYGENSDK_ERROR_UPDATE_CANCELLED, "update_cancelled");
+        checkErrorString(KEYGENSDK_ERROR_UPDATE_WRITE_FAILED, "update_write_failed");
+        checkErrorString(KEYGENSDK_ERROR_UPDATE_INTEGRITY_MISMATCH, "update_integrity_mismatch");
+        checkErrorString(KEYGENSDK_ERROR_UPDATE_SIGNATURE_INVALID, "update_signature_invalid");
+        checkErrorString(KEYGENSDK_ERROR_UPDATE_VERIFICATION_CONFIG, "update_verification_config_error");
     }
 
     void testCApiNullClientOperations() {
@@ -208,6 +214,62 @@ namespace KeygenSDKTests {
         assert(info.license_id[0] == '\0');
         assert(info.expiry[0] == '\0');
         KeygenSDK_Client_Destroy(client);
+    }
+
+    void testCApiUpdateClientCreateNullConfig() {
+        KeygenSDK_ErrorCode error = KEYGENSDK_ERROR_NONE;
+        KeygenSDK_UpdateClient* client =
+            KeygenSDK_UpdateClient_Create(nullptr, &error);
+
+        assert(client == nullptr);
+        assert(error == KEYGENSDK_ERROR_INVALID_CONFIGURATION);
+    }
+
+    void testCApiUpdateClientCreateAndDestroy() {
+        KeygenSDK_UpdateConfig config = {};
+        config.account_id = "test-account";
+        config.current_version = "1.0.0";
+
+        KeygenSDK_UpdateClient* client =
+            KeygenSDK_UpdateClient_Create(&config, nullptr);
+        assert(client != nullptr);
+
+        KeygenSDK_UpdateClient_Destroy(client);
+    }
+
+    void testCApiUpdateClientCheckForUpdateMissingConfig() {
+        KeygenSDK_UpdateConfig config = {};
+
+        KeygenSDK_UpdateClient* client =
+            KeygenSDK_UpdateClient_Create(&config, nullptr);
+        assert(client != nullptr);
+
+        KeygenSDK_ReleaseInfo info = {};
+        KeygenSDK_Result result;
+        KeygenSDK_UpdateClient_CheckForUpdate(client, &info, &result);
+
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_INVALID_CONFIGURATION);
+
+        KeygenSDK_UpdateClient_Destroy(client);
+    }
+
+    void testCApiUpdateClientNullChecks() {
+        KeygenSDK_Result result;
+
+        KeygenSDK_UpdateClient_CheckForUpdate(nullptr, nullptr, &result);
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_INVALID_CONFIGURATION);
+
+        KeygenSDK_UpdateClient_DownloadUpdate(
+            nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &result);
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_INVALID_CONFIGURATION);
+
+        KeygenSDK_UpdateClient_VerifyArtifact(
+            nullptr, nullptr, nullptr, &result);
+        assert(!result.ok);
+        assert(result.error == KEYGENSDK_ERROR_INVALID_CONFIGURATION);
     }
 
 } // namespace KeygenSDKTests

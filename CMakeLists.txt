@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(KeygenSDK
-    VERSION 1.0.9
+    VERSION 1.1.0
     LANGUAGES CXX
 )
 
@@ -10,6 +10,8 @@ option(KEYGENSDK_BUILD_EXAMPLE "Build basic example" ON)
 option(KEYGENSDK_BUILD_SHARED "Build KeygenSDK as a shared library" OFF)
 option(KEYGENSDK_BUILD_C_API "Build the KeygenSDK C ABI bridge" ON)
 option(KEYGENSDK_BUILD_C_API_EXAMPLE "Build the C ABI bridge example" OFF)
+option(KEYGENSDK_BUILD_UPDATE_EXAMPLE "Build the Distribute update example" OFF)
+option(KEYGENSDK_BUILD_C_API_UPDATE_EXAMPLE "Build the C ABI update example" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,6 +39,8 @@ add_library(KeygenSDK ${KEYGENSDK_LIBRARY_TYPE}
     src/LocalLicenseSerialization.cpp
     src/FileLocalLicenseStore.cpp
     src/LocalDataProtection.cpp
+    src/UpdateClient.cpp
+    src/UpdateVerifier.cpp
 )
 
 if(KEYGENSDK_BUILD_C_API)
@@ -127,6 +131,8 @@ if(KEYGENSDK_BUILD_TESTS)
         tests/test_file_local_license_store.cpp
         tests/test_local_data_protection.cpp
         tests/test_machine_file_verifier.cpp
+        tests/test_update.cpp
+        tests/test_update_verifier.cpp
     )
     if(KEYGENSDK_BUILD_C_API)
         target_sources(KeygenSDKTests PRIVATE tests/test_c_api.cpp)
@@ -156,4 +162,15 @@ if(KEYGENSDK_BUILD_C_API AND KEYGENSDK_BUILD_C_API_EXAMPLE)
     enable_language(C)
     add_executable(KeygenSDKCApiExample examples/c_api/main.c)
     target_link_libraries(KeygenSDKCApiExample PRIVATE KeygenSDK::KeygenSDK)
+endif()
+
+if(KEYGENSDK_BUILD_UPDATE_EXAMPLE)
+    add_executable(KeygenSDKUpdateExample examples/update/main.cpp)
+    target_link_libraries(KeygenSDKUpdateExample PRIVATE KeygenSDK::KeygenSDK)
+endif()
+
+if(KEYGENSDK_BUILD_C_API AND KEYGENSDK_BUILD_C_API_UPDATE_EXAMPLE)
+    enable_language(C)
+    add_executable(KeygenSDKCApiUpdateExample examples/c_api_update/main.c)
+    target_link_libraries(KeygenSDKCApiUpdateExample PRIVATE KeygenSDK::KeygenSDK)
 endif()

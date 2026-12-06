@@ -421,6 +421,11 @@ int main(void) {
 | `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | 写出解析后的本地许可文件路径（UTF-8）。 |
 | `KeygenSDK_Client_GetEntitlements(client, out, size)` | 写出以空格分隔的权益码；返回所需大小。 |
 | `KeygenSDK_Client_HasEntitlement(client, code)` | 许可证具有该权益码时返回 `1`。 |
+| `KeygenSDK_UpdateClient_Create(config, out_error)` | 创建更新客户端（失败返回 `NULL`）。 |
+| `KeygenSDK_UpdateClient_Destroy(client)` | 释放更新客户端。 |
+| `KeygenSDK_UpdateClient_CheckForUpdate(client, out, result)` | 检查最新升级。 |
+| `KeygenSDK_UpdateClient_DownloadUpdate(client, release, destination, on_progress, user_data, cancel, result)` | 下载 release 产物（流式、原子替换）。 |
+| `KeygenSDK_UpdateClient_VerifyArtifact(client, file, release, result)` | 校验产物的 Ed25519ph 签名与 SHA-512 校验和。 |
 
 ### 类型
 
@@ -429,10 +434,40 @@ int main(void) {
 - `KeygenSDK_ErrorCode` 对应 `KeygenSDK::ErrorCode`，取值为 `KEYGENSDK_ERROR_*`。
 - `KeygenSDK_LicenseInfo` 包含 `license_id[128]`、`expiry[64]`（许可证到期）与
   `machine_file_expiry[64]`（机器文件 TTL 到期）；未知时各字段为空。
+- `KeygenSDK_UpdateConfig` 对应 `KeygenSDK::UpdateConfig`；字符串字段为 UTF-8
+  `const char*`，可为 `NULL`。
+- `KeygenSDK_ReleaseInfo` 保存 release 与产物字段（定长 UTF-8 `char[]` 缓冲区）；使用前请零初始化。
+- `KeygenSDK_DownloadProgress` 报告 `downloaded_bytes` / `total_bytes`；`KeygenSDK_DownloadProgressCallback` 会传入 `user_data` 指针。
 
 所有 `const char*` 字符串字段（包括 `local_license_path`）都是 UTF-8 编码。该桥在内部捕获所有异常并报告为 `KEYGENSDK_ERROR_UNKNOWN`，因此调用绝不会让异常跨过 C 边界传播。
 
 该桥使用 `extern "C"` 且不涉及 C++ 类型，因此可从 C、C#、Rust 等 FFI 语言调用。头文件仅在启用 C API 时安装。
+
+## 软件更新（Distribute）
+
+SDK 可查询 Keygen Distribute 的最新 release、下载产物，并校验其完整性（SHA-512 校验和）与真实性（Ed25519ph 签名），使用 `KeygenSDK::UpdateClient`：
+
+```cpp
+#include <KeygenSDK/UpdateClient.h>
+
+KeygenSDK::UpdateConfig config;
+config.accountId = "...";
+config.productId = "...";
+config.currentVersion = "1.0.0";
+config.licenseKey = "...";       // OPEN 分发策略时可省略
+config.publicKey = "...";        // Ed25519 公钥（hex），用于验签
+
+KeygenSDK::UpdateClient client(std::move(config));
+
+KeygenSDK::ReleaseInfo release;
+const auto check = client.checkForUpdate(release);       // 已是最新时返回 NoUpdateAvailable
+const auto download = client.downloadUpdate(release, "update.pkg");
+const auto verified = client.verifyArtifact("update.pkg", release);
+```
+
+- `checkForUpdate` 调用 `GET /v1/accounts/{account}/releases/{currentVersion}/upgrade`，已是最新时返回 `ErrorCode::NoUpdateAvailable`。
+- `downloadUpdate` 流式写入 `.part` 文件，成功后原子重命名；会跟随产物的 `303` 重定向，并在跨域跳转时剥离 `Authorization` 头。
+- `verifyArtifact` 用 `config.publicKey` 校验产物的 `signature`（Ed25519ph），并在存在时校验 `checksum`（SHA-512）。`UpdateVerifier::sha256File` 还提供 SHA-256 辅助函数。
 
 ## 测试
 

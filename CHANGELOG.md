@@ -2,6 +2,18 @@
 
 All notable changes to KeygenSDK are documented in this file.
 
+## [1.1.0] - 2026-12-06
+
+### Added
+- `KeygenSDK::UpdateClient` for Keygen Distribute: `checkForUpdate`,
+  `downloadUpdate`, and `verifyArtifact` (Ed25519ph signature + SHA-512 checksum).
+- `KeygenSDK::UpdateVerifier` with `sha256File` / `sha512FileBase64`.
+- Streaming `IHttpClient::download` with progress, cancellation, and `303` redirect
+  handling that strips `Authorization` on cross-origin hops.
+- C API `KeygenSDK_UpdateClient_*` plus `KeygenSDK_UpdateConfig`,
+  `KeygenSDK_ReleaseInfo`, and `KeygenSDK_DownloadProgress`.
+- Examples: `examples/update/main.cpp` and `examples/c_api_update/main.c`.
+
 ## [1.0.9] - 2026-12-04
 
 ### Added

@@ -453,6 +453,11 @@ int main(void) {
 | `KeygenSDK_Client_GetLocalLicensePath(client, out, size)` | Writes the resolved local license file path (UTF-8). |
 | `KeygenSDK_Client_GetEntitlements(client, out, size)` | Writes the space-separated entitlement codes; returns the required size. |
 | `KeygenSDK_Client_HasEntitlement(client, code)` | Returns `1` if the license has the given entitlement code. |
+| `KeygenSDK_UpdateClient_Create(config, out_error)` | Creates an update client (`NULL` on failure). |
+| `KeygenSDK_UpdateClient_Destroy(client)` | Releases an update client. |
+| `KeygenSDK_UpdateClient_CheckForUpdate(client, out, result)` | Checks for the latest upgrade. |
+| `KeygenSDK_UpdateClient_DownloadUpdate(client, release, destination, on_progress, user_data, cancel, result)` | Downloads the release artifact (streaming, atomic replace). |
+| `KeygenSDK_UpdateClient_VerifyArtifact(client, file, release, result)` | Verifies the artifact's Ed25519ph signature and SHA-512 checksum. |
 
 ### Types
 
@@ -463,6 +468,12 @@ int main(void) {
 - `KeygenSDK_ErrorCode` mirrors `KeygenSDK::ErrorCode` with `KEYGENSDK_ERROR_*` values.
 - `KeygenSDK_LicenseInfo` holds `license_id[128]`, `expiry[64]` (license expiry), and
   `machine_file_expiry[64]` (machine-file TTL expiry); each is empty when unknown.
+- `KeygenSDK_UpdateConfig` mirrors `KeygenSDK::UpdateConfig`; string fields are UTF-8
+  `const char*` and may be `NULL`.
+- `KeygenSDK_ReleaseInfo` holds the release + artifact fields (fixed-size UTF-8 `char[]`
+  buffers); zero-initialize before use.
+- `KeygenSDK_DownloadProgress` reports `downloaded_bytes` / `total_bytes`; the
+  `KeygenSDK_DownloadProgressCallback` passes a `user_data` pointer.
 
 All `const char*` string fields (including `local_license_path`) are UTF-8. The bridge
 catches every exception internally and reports it as `KEYGENSDK_ERROR_UNKNOWN`, so calls
@@ -470,6 +481,38 @@ never propagate exceptions across the C boundary.
 
 The bridge uses `extern "C"` and no C++ types, so it can be called from C, C#, Rust, and
 other FFI languages. The header is installed only when the C API is enabled.
+
+## Software Updates (Distribute)
+
+The SDK can check Keygen Distribute for the latest release, download the artifact, and
+verify its integrity (SHA-512 checksum) and authenticity (Ed25519ph signature) using
+`KeygenSDK::UpdateClient`:
+
+```cpp
+#include <KeygenSDK/UpdateClient.h>
+
+KeygenSDK::UpdateConfig config;
+config.accountId = "...";
+config.productId = "...";
+config.currentVersion = "1.0.0";
+config.licenseKey = "...";       // optional for OPEN distribution
+config.publicKey = "...";        // Ed25519 public key (hex) for verification
+
+KeygenSDK::UpdateClient client(std::move(config));
+
+KeygenSDK::ReleaseInfo release;
+const auto check = client.checkForUpdate(release);       // NoUpdateAvailable when up to date
+const auto download = client.downloadUpdate(release, "update.pkg");
+const auto verified = client.verifyArtifact("update.pkg", release);
+```
+
+- `checkForUpdate` calls `GET /v1/accounts/{account}/releases/{currentVersion}/upgrade`
+  and returns `ErrorCode::NoUpdateAvailable` when already up to date.
+- `downloadUpdate` streams to a `.part` file and atomically renames on success; it follows
+  the artifact's `303` redirect and strips the `Authorization` header on cross-origin hops.
+- `verifyArtifact` verifies the artifact's `signature` (Ed25519ph) against
+  `config.publicKey` and, when present, its `checksum` (SHA-512).
+  `UpdateVerifier::sha256File` additionally exposes a SHA-256 helper.
 
 ## Testing
 

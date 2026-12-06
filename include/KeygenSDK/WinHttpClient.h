@@ -35,6 +35,13 @@ namespace KeygenSDK {
             HttpResponse& response,
             const HttpHeaders& headers = {}) const override;
 
+        [[nodiscard]] Result download(
+            std::string_view url,
+            const HttpHeaders& headers,
+            const std::filesystem::path& destination,
+            const DownloadProgressCallback& onProgress,
+            const std::function<bool()>& shouldCancel) const override;
+
     private:
         class Impl;
         Impl* impl_;

@@ -2,6 +2,7 @@
 #define KEYGENSDK_C_API_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 /*
  * KeygenSDK C ABI bridge.
@@ -68,7 +69,13 @@ typedef enum KeygenSDK_ErrorCode {
     KEYGENSDK_ERROR_OFFLINE_VERIFICATION_FAILED = 13,
     KEYGENSDK_ERROR_INVALID_RESPONSE = 14,
     KEYGENSDK_ERROR_SERVER = 15,
-    KEYGENSDK_ERROR_UNKNOWN = 16
+    KEYGENSDK_ERROR_UNKNOWN = 16,
+    KEYGENSDK_ERROR_NO_UPDATE_AVAILABLE = 17,
+    KEYGENSDK_ERROR_UPDATE_CANCELLED = 18,
+    KEYGENSDK_ERROR_UPDATE_WRITE_FAILED = 19,
+    KEYGENSDK_ERROR_UPDATE_INTEGRITY_MISMATCH = 20,
+    KEYGENSDK_ERROR_UPDATE_SIGNATURE_INVALID = 21,
+    KEYGENSDK_ERROR_UPDATE_VERIFICATION_CONFIG = 22
 } KeygenSDK_ErrorCode;
 
 /* Result of an SDK operation. `message` is always NUL-terminated. */
@@ -197,6 +204,85 @@ KEYGENSDK_C_API size_t KeygenSDK_Client_GetEntitlements(
 /* Returns 1 if the license has the given entitlement code, 0 otherwise. */
 KEYGENSDK_C_API int KeygenSDK_Client_HasEntitlement(
     KeygenSDK_Client* client, const char* code);
+
+/* === Keygen Distribute update module (v1.1.0) === */
+
+typedef struct KeygenSDK_UpdateClient KeygenSDK_UpdateClient;
+
+/* Update-client configuration. String fields are UTF-8 `const char*` and may be NULL.
+ * `channel`/`platform`/`arch` fall back to "stable"/"windows"/"x64" when NULL/empty. */
+typedef struct {
+    const char* host;
+    const char* account_id;
+    const char* product_id;
+    const char* current_version;
+    const char* channel;
+    const char* platform;
+    const char* arch;
+    const char* package;
+    const char* license_key;
+    const char* public_key;
+    long timeout_seconds;
+} KeygenSDK_UpdateConfig;
+
+typedef struct {
+    uint64_t downloaded_bytes;
+    uint64_t total_bytes;
+} KeygenSDK_DownloadProgress;
+
+typedef void (*KeygenSDK_DownloadProgressCallback)(
+    const KeygenSDK_DownloadProgress* progress,
+    void* user_data);
+
+/* Zero-initialize before first use; CheckForUpdate fills it. */
+typedef struct {
+    char id[128];
+    char version[64];
+    char name[256];
+    char description[4096];
+    char channel[32];
+    char tag[128];
+    char artifact_id[128];
+    char artifact_filename[256];
+    char artifact_filetype[32];
+    uint64_t artifact_filesize;
+    char artifact_signature[256];
+    char artifact_checksum[256];
+} KeygenSDK_ReleaseInfo;
+
+/* Creates an update client. `config` must not be NULL. Returns NULL on failure and
+ * sets `out_error` (optional) to the reason. */
+KEYGENSDK_C_API KeygenSDK_UpdateClient* KeygenSDK_UpdateClient_Create(
+    const KeygenSDK_UpdateConfig* config,
+    KeygenSDK_ErrorCode* out_error);
+
+KEYGENSDK_C_API void KeygenSDK_UpdateClient_Destroy(
+    KeygenSDK_UpdateClient* client);
+
+/* Checks for the latest upgrade. On success result.ok is 1 and `out` is filled;
+ * result.error is KEYGENSDK_ERROR_NO_UPDATE_AVAILABLE when already up to date. */
+KEYGENSDK_C_API void KeygenSDK_UpdateClient_CheckForUpdate(
+    KeygenSDK_UpdateClient* client,
+    KeygenSDK_ReleaseInfo* out,
+    KeygenSDK_Result* result);
+
+/* Downloads the release artifact to `destination` (UTF-8 path). `on_progress` and
+ * `cancel` are optional; `cancel` points to an int (0 = continue, non-zero = cancel). */
+KEYGENSDK_C_API void KeygenSDK_UpdateClient_DownloadUpdate(
+    KeygenSDK_UpdateClient* client,
+    const KeygenSDK_ReleaseInfo* release,
+    const char* destination,
+    KeygenSDK_DownloadProgressCallback on_progress,
+    void* user_data,
+    const int* cancel,
+    KeygenSDK_Result* result);
+
+/* Verifies the downloaded file's Ed25519ph signature and SHA-512 checksum. */
+KEYGENSDK_C_API void KeygenSDK_UpdateClient_VerifyArtifact(
+    KeygenSDK_UpdateClient* client,
+    const char* file,
+    const KeygenSDK_ReleaseInfo* release,
+    KeygenSDK_Result* result);
 
 #ifdef __cplusplus
 } /* extern "C" */

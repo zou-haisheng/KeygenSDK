@@ -3,6 +3,7 @@
 #include "KeygenSDK/Client.h"
 #include "KeygenSDK/Error.h"
 #include "KeygenSDK/MachineIdentity.h"
+#include "KeygenSDK/UpdateClient.h"
 
 #include <cstring>
 #include <exception>
@@ -35,6 +36,14 @@ struct KeygenSDK_Client {
     KeygenSDK::Client client;
 
     explicit KeygenSDK_Client(KeygenSDK::Config config)
+        : client(std::move(config)) {}
+};
+
+/* Opaque handle definition: wraps the C++ update client. */
+struct KeygenSDK_UpdateClient {
+    KeygenSDK::UpdateClient client;
+
+    explicit KeygenSDK_UpdateClient(KeygenSDK::UpdateConfig config)
         : client(std::move(config)) {}
 };
 
@@ -169,6 +178,78 @@ namespace {
         }
 
         return true;
+    }
+
+    bool buildUpdateConfig(
+        const KeygenSDK_UpdateConfig& config,
+        KeygenSDK::UpdateConfig& out) {
+
+        out.host = config.host ? config.host : "";
+        out.accountId = config.account_id ? config.account_id : "";
+        out.productId = config.product_id ? config.product_id : "";
+        out.currentVersion =
+            config.current_version ? config.current_version : "";
+        out.channel =
+            (config.channel && *config.channel) ? config.channel : "stable";
+        out.platform =
+            (config.platform && *config.platform) ? config.platform : "windows";
+        out.arch = (config.arch && *config.arch) ? config.arch : "x64";
+        out.package = config.package ? config.package : "";
+        out.licenseKey = config.license_key ? config.license_key : "";
+        out.publicKey = config.public_key ? config.public_key : "";
+        out.timeoutSeconds =
+            config.timeout_seconds > 0 ? config.timeout_seconds : 15;
+        return true;
+    }
+
+    void copyReleaseInfo(
+        const KeygenSDK::ReleaseInfo& src,
+        KeygenSDK_ReleaseInfo& dst) {
+
+        std::memset(&dst, 0, sizeof(dst));
+        copyString(dst.id, sizeof(dst.id), src.id.c_str());
+        copyString(dst.version, sizeof(dst.version), src.version.c_str());
+        copyString(dst.name, sizeof(dst.name), src.name.c_str());
+        copyString(
+            dst.description, sizeof(dst.description),
+            src.description.c_str());
+        copyString(dst.channel, sizeof(dst.channel), src.channel.c_str());
+        copyString(dst.tag, sizeof(dst.tag), src.tag.c_str());
+        copyString(
+            dst.artifact_id, sizeof(dst.artifact_id),
+            src.artifact.id.c_str());
+        copyString(
+            dst.artifact_filename, sizeof(dst.artifact_filename),
+            src.artifact.filename.c_str());
+        copyString(
+            dst.artifact_filetype, sizeof(dst.artifact_filetype),
+            src.artifact.filetype.c_str());
+        dst.artifact_filesize = src.artifact.filesize;
+        copyString(
+            dst.artifact_signature, sizeof(dst.artifact_signature),
+            src.artifact.signature.c_str());
+        copyString(
+            dst.artifact_checksum, sizeof(dst.artifact_checksum),
+            src.artifact.checksum.c_str());
+    }
+
+    KeygenSDK::ReleaseInfo toCppRelease(
+        const KeygenSDK_ReleaseInfo& c) {
+
+        KeygenSDK::ReleaseInfo out;
+        out.id = c.id;
+        out.version = c.version;
+        out.name = c.name;
+        out.description = c.description;
+        out.channel = c.channel;
+        out.tag = c.tag;
+        out.artifact.id = c.artifact_id;
+        out.artifact.filename = c.artifact_filename;
+        out.artifact.filetype = c.artifact_filetype;
+        out.artifact.filesize = c.artifact_filesize;
+        out.artifact.signature = c.artifact_signature;
+        out.artifact.checksum = c.artifact_checksum;
+        return out;
     }
 
 } // namespace
@@ -538,6 +619,182 @@ int KeygenSDK_Client_HasEntitlement(
     } catch (...) {
         return 0;
     }
+}
+
+KeygenSDK_UpdateClient* KeygenSDK_UpdateClient_Create(
+    const KeygenSDK_UpdateConfig* config,
+    KeygenSDK_ErrorCode* out_error) {
+
+    if (out_error) {
+        *out_error = KEYGENSDK_ERROR_NONE;
+    }
+
+    if (!config) {
+        if (out_error) {
+            *out_error = KEYGENSDK_ERROR_INVALID_CONFIGURATION;
+        }
+        return nullptr;
+    }
+
+    try {
+        KeygenSDK::UpdateConfig built;
+        if (!buildUpdateConfig(*config, built)) {
+            if (out_error) {
+                *out_error = KEYGENSDK_ERROR_INVALID_CONFIGURATION;
+            }
+            return nullptr;
+        }
+        return new KeygenSDK_UpdateClient(std::move(built));
+    } catch (const std::exception&) {
+        if (out_error) {
+            *out_error = KEYGENSDK_ERROR_UNKNOWN;
+        }
+        return nullptr;
+    } catch (...) {
+        if (out_error) {
+            *out_error = KEYGENSDK_ERROR_UNKNOWN;
+        }
+        return nullptr;
+    }
+}
+
+void KeygenSDK_UpdateClient_Destroy(KeygenSDK_UpdateClient* client) {
+    delete client;
+}
+
+void KeygenSDK_UpdateClient_CheckForUpdate(
+    KeygenSDK_UpdateClient* client,
+    KeygenSDK_ReleaseInfo* out,
+    KeygenSDK_Result* result) {
+
+    if (!result) {
+        return;
+    }
+    clearResult(result);
+
+    if (!client) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "client is null");
+        return;
+    }
+    if (!out) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "out is null");
+        return;
+    }
+
+    callGuarded(result, [&] {
+        KeygenSDK::ReleaseInfo release;
+        const KeygenSDK::Result r =
+            client->client.checkForUpdate(release);
+        if (r.ok) {
+            copyReleaseInfo(release, *out);
+        }
+        return r;
+    });
+}
+
+void KeygenSDK_UpdateClient_DownloadUpdate(
+    KeygenSDK_UpdateClient* client,
+    const KeygenSDK_ReleaseInfo* release,
+    const char* destination,
+    KeygenSDK_DownloadProgressCallback on_progress,
+    void* user_data,
+    const int* cancel,
+    KeygenSDK_Result* result) {
+
+    if (!result) {
+        return;
+    }
+    clearResult(result);
+
+    if (!client) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "client is null");
+        return;
+    }
+    if (!release) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "release is null");
+        return;
+    }
+    if (!destination || *destination == '\0') {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION,
+            "destination is empty");
+        return;
+    }
+
+    std::filesystem::path path;
+    if (!utf8ToPath(destination, path)) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION,
+            "destination is not valid UTF-8");
+        return;
+    }
+
+    const KeygenSDK::ReleaseInfo cppRelease = toCppRelease(*release);
+
+    KeygenSDK::DownloadProgressCallback progress;
+    if (on_progress) {
+        progress = [on_progress, user_data](
+                       const KeygenSDK::DownloadProgress& p) {
+            KeygenSDK_DownloadProgress cp;
+            cp.downloaded_bytes = p.downloadedBytes;
+            cp.total_bytes = p.totalBytes;
+            on_progress(&cp, user_data);
+        };
+    }
+
+    const std::function<bool()> shouldCancel =
+        [cancel] { return cancel != nullptr && *cancel != 0; };
+
+    callGuarded(result, [&] {
+        return client->client.downloadUpdate(
+            cppRelease, path, progress, shouldCancel);
+    });
+}
+
+void KeygenSDK_UpdateClient_VerifyArtifact(
+    KeygenSDK_UpdateClient* client,
+    const char* file,
+    const KeygenSDK_ReleaseInfo* release,
+    KeygenSDK_Result* result) {
+
+    if (!result) {
+        return;
+    }
+    clearResult(result);
+
+    if (!client) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "client is null");
+        return;
+    }
+    if (!file || *file == '\0') {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "file is empty");
+        return;
+    }
+    if (!release) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION, "release is null");
+        return;
+    }
+
+    std::filesystem::path path;
+    if (!utf8ToPath(file, path)) {
+        setError(
+            result, KEYGENSDK_ERROR_INVALID_CONFIGURATION,
+            "file is not valid UTF-8");
+        return;
+    }
+
+    const KeygenSDK::ReleaseInfo cppRelease = toCppRelease(*release);
+
+    callGuarded(result, [&] {
+        return client->client.verifyArtifact(path, cppRelease);
+    });
 }
 
 } // extern "C"

@@ -23,6 +23,12 @@ enum class ErrorCode {
     InvalidResponse,
     ServerError,
     Unknown,
+    NoUpdateAvailable,
+    UpdateCancelled,
+    UpdateWriteFailed,
+    UpdateIntegrityMismatch,
+    UpdateSignatureInvalid,
+    UpdateVerificationConfigError,
 };
 
 constexpr std::string_view toString(ErrorCode code) noexcept {
@@ -44,6 +50,12 @@ constexpr std::string_view toString(ErrorCode code) noexcept {
     case ErrorCode::InvalidResponse: return "invalid_response";
     case ErrorCode::ServerError: return "server_error";
     case ErrorCode::Unknown: return "unknown";
+    case ErrorCode::NoUpdateAvailable: return "no_update_available";
+    case ErrorCode::UpdateCancelled: return "update_cancelled";
+    case ErrorCode::UpdateWriteFailed: return "update_write_failed";
+    case ErrorCode::UpdateIntegrityMismatch: return "update_integrity_mismatch";
+    case ErrorCode::UpdateSignatureInvalid: return "update_signature_invalid";
+    case ErrorCode::UpdateVerificationConfigError: return "update_verification_config_error";
     }
     return "unknown";
 }

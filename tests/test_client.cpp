@@ -89,6 +89,24 @@ namespace KeygenSDKTests {
 
     void testMachineFileVerifier();
 
+    void testUpdateCheckForUpdateFindsRelease();
+    void testUpdateNoUpdateReturnsNoUpdateAvailable();
+    void testUpdateNoUpdate404();
+    void testUpdateServerError();
+    void testUpdateInvalidJson();
+    void testUpdateMissingConfig();
+    void testUpdatePicksMatchingArtifact();
+    void testUpdateDownloadWritesFile();
+    void testUpdateDownloadMissingArtifact();
+    void testUpdateDownloadFailure();
+    void testUpdateDownloadCancelled();
+    void testUpdateDownloadWriteFailure();
+    void testUpdateVerifierSha256();
+    void testUpdateVerifierEd25519phAcceptsValidSignature();
+    void testUpdateVerifierRejectsTamperedFile();
+    void testUpdateVerifierRequiresPublicKey();
+    void testUpdateVerifierChecksumMismatch();
+
 #ifdef KEYGENSDK_TEST_C_API
     void testCApiCreateNullConfig();
     void testCApiCreateInvalidUtf8Path();
@@ -100,6 +118,10 @@ namespace KeygenSDKTests {
     void testCApiImportMachineFileWithoutState();
     void testCApiLicenseInfoEmpty();
     void testCApiRenewWithoutState();
+    void testCApiUpdateClientCreateNullConfig();
+    void testCApiUpdateClientCreateAndDestroy();
+    void testCApiUpdateClientCheckForUpdateMissingConfig();
+    void testCApiUpdateClientNullChecks();
 #endif
 }
 
@@ -2445,6 +2467,24 @@ int main() {
     
     RUN_TEST(KeygenSDKTests::testMachineFileVerifier);
 
+    RUN_TEST(KeygenSDKTests::testUpdateCheckForUpdateFindsRelease);
+    RUN_TEST(KeygenSDKTests::testUpdateNoUpdateReturnsNoUpdateAvailable);
+    RUN_TEST(KeygenSDKTests::testUpdateNoUpdate404);
+    RUN_TEST(KeygenSDKTests::testUpdateServerError);
+    RUN_TEST(KeygenSDKTests::testUpdateInvalidJson);
+    RUN_TEST(KeygenSDKTests::testUpdateMissingConfig);
+    RUN_TEST(KeygenSDKTests::testUpdatePicksMatchingArtifact);
+    RUN_TEST(KeygenSDKTests::testUpdateDownloadWritesFile);
+    RUN_TEST(KeygenSDKTests::testUpdateDownloadMissingArtifact);
+    RUN_TEST(KeygenSDKTests::testUpdateDownloadFailure);
+    RUN_TEST(KeygenSDKTests::testUpdateDownloadCancelled);
+    RUN_TEST(KeygenSDKTests::testUpdateDownloadWriteFailure);
+    RUN_TEST(KeygenSDKTests::testUpdateVerifierSha256);
+    RUN_TEST(KeygenSDKTests::testUpdateVerifierEd25519phAcceptsValidSignature);
+    RUN_TEST(KeygenSDKTests::testUpdateVerifierRejectsTamperedFile);
+    RUN_TEST(KeygenSDKTests::testUpdateVerifierRequiresPublicKey);
+    RUN_TEST(KeygenSDKTests::testUpdateVerifierChecksumMismatch);
+
 #ifdef KEYGENSDK_TEST_C_API
     RUN_TEST(KeygenSDKTests::testCApiCreateNullConfig);
     RUN_TEST(KeygenSDKTests::testCApiCreateInvalidUtf8Path);
@@ -2456,6 +2496,10 @@ int main() {
     RUN_TEST(KeygenSDKTests::testCApiImportMachineFileWithoutState);
     RUN_TEST(KeygenSDKTests::testCApiLicenseInfoEmpty);
     RUN_TEST(KeygenSDKTests::testCApiRenewWithoutState);
+    RUN_TEST(KeygenSDKTests::testCApiUpdateClientCreateNullConfig);
+    RUN_TEST(KeygenSDKTests::testCApiUpdateClientCreateAndDestroy);
+    RUN_TEST(KeygenSDKTests::testCApiUpdateClientCheckForUpdateMissingConfig);
+    RUN_TEST(KeygenSDKTests::testCApiUpdateClientNullChecks);
 #endif
 
     return 0;

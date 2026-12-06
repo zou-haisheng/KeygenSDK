@@ -1,5 +1,9 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +17,14 @@ namespace KeygenSDK {
         long statusCode{ 0 };
         std::string body;
     };
+
+    struct DownloadProgress {
+        std::uint64_t downloadedBytes{ 0 };
+        std::uint64_t totalBytes{ 0 };
+    };
+
+    using DownloadProgressCallback =
+        std::function<void(const DownloadProgress&)>;
 
     class IHttpClient {
         public:
@@ -47,5 +59,25 @@ namespace KeygenSDK {
                 std::string_view url,
                 HttpResponse& response,
                 const HttpHeaders& headers = {}) const = 0;
+
+            // Streams `url` to `destination`. Implementations that support streaming
+            // override this; the default reports it as unsupported. `shouldCancel` may
+            // be empty (never cancels); otherwise it is polled between chunks.
+            [[nodiscard]] virtual Result download(
+                std::string_view url,
+                const HttpHeaders& headers,
+                const std::filesystem::path& destination,
+                const DownloadProgressCallback& onProgress,
+                const std::function<bool()>& shouldCancel = {}) const {
+
+                (void)url;
+                (void)headers;
+                (void)destination;
+                (void)onProgress;
+                (void)shouldCancel;
+                return Result::failure(
+                    ErrorCode::InvalidConfiguration,
+                    "This HTTP client does not support streaming download.");
+            }
     };
 } // namespace KeygenSDK
