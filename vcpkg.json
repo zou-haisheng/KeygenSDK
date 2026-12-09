@@ -1,6 +1,6 @@
 {
   "name": "keygensdk",
-  "version-string": "1.0.0",
+  "version-string": "1.1.0",
   "description": "A small C++20 client SDK for Keygen CE license verification.",
   "license": "MIT",
   "dependencies": [
